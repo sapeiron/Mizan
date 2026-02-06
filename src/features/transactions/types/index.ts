@@ -1,0 +1,77 @@
+export type CurrencyCode = 'TRY' | 'USD' | 'EUR' | 'GOLD';
+export type GoldType = 'gram' | 'ceyrek' | 'yarim' | 'tam';
+export type TransactionType = 'INCOME' | 'EXPENSE';
+
+export interface Transaction {
+    id: string;
+    amount: number;
+    currency_code: CurrencyCode;
+    gold_type: GoldType | null; // Only for GOLD
+    category_id: string;
+    note: string | null;
+    date: string; // ISO YYYY-MM-DD
+    type: TransactionType;
+    due_date?: string | null;
+    reminder_date?: string | null;
+    notification_id?: string | null;
+    created_at: string;
+    updated_at: string;
+    deleted_at: string | null;
+}
+
+export interface CreateIncomeDTO {
+    amount: number;
+    currency_code: CurrencyCode;
+    gold_type: GoldType | null;
+    category_id: string;
+    note?: string;
+    date: string; // ISO YYYY-MM-DD
+    due_date?: string;
+    reminder_date?: string;
+    notification_id?: string;
+}
+
+
+export interface IncomeSummary {
+    currency_code: CurrencyCode;
+    gold_type: GoldType | null;
+    total_amount: number;
+}
+
+export interface ExpenseSummary {
+    currency_code: CurrencyCode;
+    gold_type: GoldType | null;
+    total_amount: number;
+}
+
+export type DebtType = 'OWE' | 'RECEIVABLE';
+
+export interface Debt {
+    id: string;
+    contact_name: string;
+    amount: number;
+    remaining_amount: number;
+    currency_code: CurrencyCode;
+    gold_type: GoldType | null;
+    type: DebtType;
+    due_date: string | null;
+    reminder_date: string | null;
+    notification_id: string | null;
+    note: string | null;
+    is_settled: number; // 0 or 1
+    settled_at: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface CreateDebtDTO {
+    contact_name: string;
+    amount: number;
+    currency_code: CurrencyCode;
+    gold_type: GoldType | null;
+    type: DebtType;
+    due_date?: string;
+    reminder_date?: string;
+    notification_id?: string;
+    note?: string;
+}

@@ -1,0 +1,152 @@
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import * as DocumentPicker from 'expo-document-picker';
+import { getDB, clearAllData } from '../database/db';
+
+// Workaround for potential type definition mismatches in expo-file-system
+const FS = FileSystem as any;
+
+export const BackupService = {
+    /**
+     * Exports all core data (Transactions, Debts, Categories) to a JSON file
+     * and prompts the user to share/save it.
+     */
+    exportData: async (): Promise<void> => {
+        try {
+            const db = getDB();
+
+            // 1. Fetch all data concurrently
+            const [transactions, categories, debts] = await Promise.all([
+                db.getAllAsync('SELECT * FROM transactions'),
+                db.getAllAsync('SELECT * FROM categories'),
+                db.getAllAsync('SELECT * FROM debts')
+            ]);
+
+            // 2. Prepare JSON structure
+            const backupData = {
+                meta: {
+                    app: "Mizan",
+                    version: "1.0",
+                    exported_at: new Date().toISOString(),
+                    platform: "expo-sqlite"
+                },
+                data: {
+                    transactions,
+                    categories,
+                    debts
+                }
+            };
+
+            // 3. Define file path
+            const dateStr = new Date().toISOString().split('T')[0];
+            const fileName = `mizan-backup-${dateStr}.json`;
+            const fileUri = FS.documentDirectory + fileName;
+
+            // 4. Write data to file
+            const jsonString = JSON.stringify(backupData, null, 2);
+            await FS.writeAsStringAsync(fileUri, jsonString, {
+                encoding: FS.EncodingType.UTF8
+            });
+
+            // 5. Share the file
+            if (await Sharing.isAvailableAsync()) {
+                await Sharing.shareAsync(fileUri, {
+                    mimeType: 'application/json',
+                    dialogTitle: 'Mizan Verilerini Dışa Aktar'
+                });
+            } else {
+                throw new Error('Paylaşım özelliği bu cihazda kullanılamıyor.');
+            }
+
+        } catch (error) {
+            console.error('Backup failed:', error);
+            throw error;
+        }
+    },
+
+    /**
+     * Imports data from a user-selected JSON file.
+     * Validates structure, clears DB, and repopulates tables.
+     */
+    importData: async (): Promise<void> => {
+        try {
+            // 1. Pick a file
+            const result = await DocumentPicker.getDocumentAsync({
+                type: 'application/json',
+                copyToCacheDirectory: true
+            });
+
+            if (result.canceled) {
+                return; // User cancelled
+            }
+
+            const fileUri = result.assets[0].uri;
+
+            // 2. Read and Parse
+            const fileContent = await FS.readAsStringAsync(fileUri);
+            const backupData = JSON.parse(fileContent);
+
+            // 3. Validate
+            if (!backupData.meta || !backupData.data ||
+                !Array.isArray(backupData.data.transactions) ||
+                !Array.isArray(backupData.data.categories) ||
+                !Array.isArray(backupData.data.debts)) {
+                throw new Error('Geçersiz yedek dosyası formatı.');
+            }
+
+            // 4. Import to DB
+            // We use clearAllData which deletes everything and reseeds defaults.
+            // But here we want to REPLACE with backup data.
+            // So we delete explicitly first.
+
+            const db = getDB();
+
+            // Start Transaction-like sequence
+            await db.execAsync('BEGIN TRANSACTION;');
+
+            try {
+                // Clear tables
+                await db.execAsync(`
+                    DELETE FROM transactions;
+                    DELETE FROM debts;
+                    DELETE FROM reminders;
+                    DELETE FROM categories; 
+                `);
+
+                // Insert Categories
+                for (const cat of backupData.data.categories) {
+                    await db.runAsync(
+                        `INSERT INTO categories (id, name, type, icon, color, is_archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [cat.id, cat.name, cat.type, cat.icon, cat.color, cat.is_archived, cat.created_at, cat.updated_at]
+                    );
+                }
+
+                // Insert Transactions
+                for (const t of backupData.data.transactions) {
+                    await db.runAsync(
+                        `INSERT INTO transactions (id, amount, currency_code, gold_type, category_id, note, date, type, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [t.id, t.amount, t.currency_code, t.gold_type, t.category_id, t.note, t.date, t.type, t.created_at, t.updated_at, t.deleted_at]
+                    );
+                }
+
+                // Insert Debts
+                for (const d of backupData.data.debts) {
+                    await db.runAsync(
+                        `INSERT INTO debts (id, contact_name, amount, remaining_amount, currency_code, gold_type, type, due_date, note, is_settled, settled_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [d.id, d.contact_name, d.amount, d.remaining_amount, d.currency_code, d.gold_type, d.type, d.due_date, d.note, d.is_settled, d.settled_at, d.created_at, d.updated_at]
+                    );
+                }
+
+                await db.execAsync('COMMIT;');
+
+            } catch (err) {
+                await db.execAsync('ROLLBACK;');
+                throw err;
+            }
+
+        } catch (error) {
+            console.error('Import failed:', error);
+            throw error;
+        }
+    }
+};

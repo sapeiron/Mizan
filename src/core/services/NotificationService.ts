@@ -1,0 +1,91 @@
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+import * as Device from 'expo-device';
+
+// Configure how notifications behave when the app is in foreground
+Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+        shouldShowBanner: true,
+        shouldShowList: true,
+    }),
+});
+
+export const NotificationService = {
+    /**
+     * Configures local notifications and creates the necessary channels.
+     * We do NOT request a push token since this is an offline-first app.
+     */
+    setupLocalNotifications: async () => {
+        if (Platform.OS === 'android') {
+            await Notifications.setNotificationChannelAsync('default', {
+                name: 'default',
+                importance: Notifications.AndroidImportance.MAX,
+                vibrationPattern: [0, 250, 250, 250],
+                lightColor: '#FF231F7C',
+            });
+        }
+
+        if (Device.isDevice) {
+            try {
+                const { status: existingStatus } = await Notifications.getPermissionsAsync();
+                let finalStatus = existingStatus;
+
+                if (existingStatus !== 'granted') {
+                    const { status } = await Notifications.requestPermissionsAsync();
+                    finalStatus = status;
+                }
+
+                if (finalStatus !== 'granted') {
+                    console.log('Notification permissions not granted');
+                }
+            } catch (error) {
+                // Ignore specific Expo Go errors related to remote notifications if they occur during permission request
+                console.log('Error requesting notification permissions:', error);
+            }
+        }
+    },
+
+    /**
+     * Schedules a local notification.
+     * @param title Title of the notification
+     * @param body Body text
+     * @param date Date object for when to trigger
+     * @param data Optional data payload for redirection
+     */
+    scheduleNotification: async (
+        title: string,
+        body: string,
+        date: Date,
+        data: Record<string, any> = {}
+    ): Promise<string> => {
+        // Ensure date is in the future
+        const triggerDate = date.getTime() > Date.now() ? date : new Date(Date.now() + 5000);
+
+        const id = await Notifications.scheduleNotificationAsync({
+            content: {
+                title,
+                body,
+                data,
+                sound: true,
+            },
+            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: triggerDate },
+        });
+        return id;
+    },
+
+    /**
+     * Cancels a scheduled notification by ID.
+     */
+    cancelNotification: async (notificationId: string) => {
+        if (!notificationId) return;
+        try {
+            await Notifications.cancelScheduledNotificationAsync(notificationId);
+            console.log(`Notification ${notificationId} cancelled.`);
+        } catch (error) {
+            console.warn(`Failed to cancel notification ${notificationId}`, error);
+        }
+    },
+};

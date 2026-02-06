@@ -1,0 +1,94 @@
+import * as Crypto from 'expo-crypto';
+import { getDB } from '../../../core/database/db';
+import { CreateIncomeDTO, IncomeSummary, Transaction } from '../types';
+
+const TABLE_NAME = 'transactions';
+// NOTE: We use a single transactions table for income & expense records.
+// Type is differentiated by the "type" column (INCOME | EXPENSE)
+
+export const IncomeService = {
+  /**
+   * Adds a new income record to the database.
+   */
+  addIncome: async (data: CreateIncomeDTO): Promise<string> => {
+    const db = getDB();
+    const id = Crypto.randomUUID();
+    const type = 'INCOME';
+
+    // Validate Gold logic
+    if (data.currency_code === 'GOLD' && !data.gold_type) {
+      throw new Error('Gold transactions must have a gold_type specified.');
+    }
+
+    await db.runAsync(
+      `
+      INSERT INTO ${TABLE_NAME}
+        (id, amount, currency_code, gold_type, category_id, note, date, type)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      [
+        id,
+        data.amount,
+        data.currency_code,
+        data.currency_code === 'GOLD' ? data.gold_type : null,
+        data.category_id,
+        data.note ?? null,
+        data.date,
+        type,
+      ]
+    );
+
+    return id;
+  },
+
+  /**
+   * Fetches all income records for a specific month (YYYY-MM).
+   */
+  getMonthlyIncomes: async (
+    year: number,
+    month: number
+  ): Promise<Transaction[]> => {
+    const db = getDB();
+    const monthStr = month.toString().padStart(2, '0');
+    const datePattern = `${year}-${monthStr}%`;
+
+    return db.getAllAsync<Transaction>(
+      `
+      SELECT *
+      FROM ${TABLE_NAME}
+      WHERE type = 'INCOME'
+        AND date LIKE ?
+        AND deleted_at IS NULL
+      ORDER BY date DESC, created_at DESC
+      `,
+      [datePattern]
+    );
+  },
+
+  /**
+   * Calculates total income grouped by currency and gold type.
+   */
+  getMonthlyIncomeSummary: async (
+    year: number,
+    month: number
+  ): Promise<IncomeSummary[]> => {
+    const db = getDB();
+    const monthStr = month.toString().padStart(2, '0');
+    const datePattern = `${year}-${monthStr}%`;
+
+    return db.getAllAsync<IncomeSummary>(
+      `
+      SELECT
+        currency_code,
+        gold_type,
+        SUM(amount) as total_amount
+      FROM ${TABLE_NAME}
+      WHERE type = 'INCOME'
+        AND date LIKE ?
+        AND deleted_at IS NULL
+      GROUP BY currency_code, gold_type
+      `,
+      [datePattern]
+    );
+  },
+};

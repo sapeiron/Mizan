@@ -53,6 +53,9 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [ ] Kart başına aylık ekstre yükü, kalan taksitler, yaklaşan son ödeme hatırlatması (FEAT-03)
 - [ ] Borç ödeme geçmişi ve ödemenin işleme dönüşmesi (FEAT-06)
 
+## Ara adım — Dashboard yenileme ✅ (2026-10-27, kullanıcı isteği)
+- [x] Bar grafik yerine: ay neti kahraman kartı + gelir/gider + "gelirin %X'i harcandı" çubuğu, kategori bazlı harcama dağılımı (ilk 5 + Diğer), borç durumu kutuları, döviz/altın aylık netleri. Faz 7 bunun üzerine kurulacak.
+
 ## Faz 7 — Net varlık panosu
 - [ ] Dashboard: toplam net varlık (TRY), hesap/yatırım/borç dağılımı, aylık nakit akışı (FEAT-04, BUG-09, TD-08)
 
@@ -69,7 +72,8 @@ Bottom tab en fazla 5 sekme. Yeni bölümlerle önerilen yapı (Faz 2–4 arası
 - **K3 (2026-10-27)** Yatırım türleri yalnızca kıymetli madenler (altın, gümüş) ve döviz.
 - **K4 (2026-10-27)** Taksit = yalnızca kredi kartı taksiti. Banka kredisi yok. Kredi kartı Faz 4'te hesap türü olarak gelir; taksit planları karta bağlanır.
 
+- **K5 (2026-10-27)** Navigasyon: `Özet · İşlemler · Varlıklar · Borçlar · Ayarlar`. Gelir ve Gider tek "İşlemler" sekmesinde (üstte Gelir/Gider seçici, birleşik liste, + ile ekle). "Varlıklar" = hesaplar + yatırımlar.
+- **K6 (2026-10-27)** Para `REAL` kalır; hesaplamalardan sonra yuvarlama (para 2 hane, gram altın 3 hane) (TD-03).
+
 ## Açık kararlar (kullanıcıya sorulacak)
-- **Q4** Navigasyon yeniden yapılanması (yukarıdaki öneri) onaylanıyor mu?
 - **Q5** Font: sistem fontu mu, IBM Plex Sans mı?
-- **Q6** Para saklama: `REAL` kalsın + yuvarlama mı, kuruş INTEGER'a geçiş mi (TD-03)?

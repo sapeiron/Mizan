@@ -1,29 +1,15 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
-import { BarChart } from 'react-native-gifted-charts';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { IncomeService } from '../features/transactions/services/IncomeService';
 import { ExpenseService } from '../features/transactions/services/ExpenseService';
-import { IncomeSummary, ExpenseSummary } from '../features/transactions/types';
+import { DebtsService } from '../features/transactions/services/DebtsService';
+import { CategoryTotal, DebtTotal, ExpenseSummary, IncomeSummary } from '../features/transactions/types';
 import { MonthSelector } from '../components/MonthSelector';
+import { formatMoney } from '../core/utils/format';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
-
-// Helper to map Gold Types to readable labels
-const GOLD_LABELS: Record<string, string> = {
-    gram: 'Gram Altın',
-    ceyrek: 'Çeyrek Altın',
-    yarim: 'Yarım Altın',
-    tam: 'Tam Altın',
-};
-
-// Helper to get Currency Symbols
-const CURRENCY_SYMBOLS: Record<string, string> = {
-    TRY: '₺',
-    USD: '$',
-    EUR: '€',
-    GOLD: 'Altın',
-};
 
 // Interface for merged balance
 interface NetBalance {
@@ -32,18 +18,47 @@ interface NetBalance {
     total: number;
 }
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
+// Categories shown individually in the breakdown; the rest fold into "Diğer"
+const MAX_BREAKDOWN_ROWS = 5;
+
+const sumTRY = (rows: { currency_code: string; total_amount: number }[]) =>
+    rows.filter(r => r.currency_code === 'TRY').reduce((sum, r) => sum + r.total_amount, 0);
+
+/** Monthly income − expense per non-TRY currency/gold type (no FX conversion yet). */
+const otherNetBalances = (incomes: IncomeSummary[], expenses: ExpenseSummary[]): NetBalance[] => {
+    const balanceMap = new Map<string, NetBalance>();
+    const add = (item: IncomeSummary | ExpenseSummary, sign: 1 | -1) => {
+        if (item.currency_code === 'TRY') return;
+        const key = `${item.currency_code}-${item.gold_type || 'default'}`;
+        const existing = balanceMap.get(key) ?? { currency_code: item.currency_code, gold_type: item.gold_type, total: 0 };
+        existing.total += sign * item.total_amount;
+        balanceMap.set(key, existing);
+    };
+    incomes.forEach(i => add(i, 1));
+    expenses.forEach(e => add(e, -1));
+    return Array.from(balanceMap.values());
+};
+
+/** Top categories plus an "Other" row so the list stays short. */
+const foldBreakdown = (rows: CategoryTotal[]): CategoryTotal[] => {
+    if (rows.length <= MAX_BREAKDOWN_ROWS + 1) return rows;
+    const rest = rows.slice(MAX_BREAKDOWN_ROWS).reduce((sum, r) => sum + r.total, 0);
+    return [
+        ...rows.slice(0, MAX_BREAKDOWN_ROWS),
+        { category_id: '__other', name: 'Diğer kategoriler', icon: 'ellipsis-horizontal', color: null, total: rest },
+    ];
+};
 
 export const DashboardScreen = () => {
     const { colors } = useTheme();
+    const navigation = useNavigation<any>();
     const [selectedDate, setSelectedDate] = useState(new Date());
-    const [incomeSummaries, setIncomeSummaries] = useState<IncomeSummary[]>([]);
-    const [expenseSummaries, setExpenseSummaries] = useState<ExpenseSummary[]>([]);
-    const [netBalances, setNetBalances] = useState<NetBalance[]>([]);
+    const [incomes, setIncomes] = useState<IncomeSummary[]>([]);
+    const [expenses, setExpenses] = useState<ExpenseSummary[]>([]);
+    const [breakdown, setBreakdown] = useState<CategoryTotal[]>([]);
+    const [oweTotals, setOweTotals] = useState<DebtTotal[]>([]);
+    const [receivableTotals, setReceivableTotals] = useState<DebtTotal[]>([]);
     const [loading, setLoading] = useState(true);
-
-    // Chart Data State
-    const [chartData, setChartData] = useState<any[]>([]);
 
     const fetchData = async () => {
         try {
@@ -51,91 +66,24 @@ export const DashboardScreen = () => {
             const year = selectedDate.getFullYear();
             const month = selectedDate.getMonth() + 1;
 
-            // Fetch both
-            const [incomes, expenses] = await Promise.all([
+            const [incomeRows, expenseRows, categoryRows, owe, receivable] = await Promise.all([
                 IncomeService.getMonthlyIncomeSummary(year, month),
                 ExpenseService.getMonthlyExpenseSummary(year, month),
+                ExpenseService.getMonthlyCategoryBreakdown(year, month, 'TRY'),
+                DebtsService.getDebtSummary('OWE'),
+                DebtsService.getDebtSummary('RECEIVABLE'),
             ]);
 
-            setIncomeSummaries(incomes);
-            setExpenseSummaries(expenses);
-            calculateNetBalance(incomes, expenses);
-            prepareChartData(incomes, expenses);
-
+            setIncomes(incomeRows);
+            setExpenses(expenseRows);
+            setBreakdown(categoryRows);
+            setOweTotals(owe);
+            setReceivableTotals(receivable);
         } catch (error) {
             console.error('Failed to fetch dashboard data', error);
         } finally {
             setLoading(false);
         }
-    };
-
-    const prepareChartData = (incomes: IncomeSummary[], expenses: ExpenseSummary[]) => {
-        // Filter for TRY only for the chart to keep it simple and accurate
-        const incomeTRY = incomes.find(i => i.currency_code === 'TRY')?.total_amount || 0;
-        const expenseTRY = expenses.find(e => e.currency_code === 'TRY')?.total_amount || 0;
-
-        if (incomeTRY === 0 && expenseTRY === 0) {
-            setChartData([]);
-            return;
-        }
-
-        const data = [
-            {
-                value: incomeTRY,
-                label: 'Gelir',
-                frontColor: colors.income,
-                topLabelComponent: () => (
-                    <Text style={{ color: colors.chartLabel, fontSize: 12, fontWeight: '600', marginBottom: 6 }}>
-                        {incomeTRY.toLocaleString('tr-TR', { maximumFractionDigits: 0 })}
-                    </Text>
-                ),
-            },
-            {
-                value: expenseTRY,
-                label: 'Gider',
-                frontColor: colors.expense,
-                topLabelComponent: () => (
-                    <Text style={{ color: colors.chartLabel, fontSize: 12, fontWeight: '600', marginBottom: 6 }}>
-                        {expenseTRY.toLocaleString('tr-TR', { maximumFractionDigits: 0 })}
-                    </Text>
-                ),
-            },
-        ];
-        setChartData(data);
-    };
-
-    const calculateNetBalance = (incomes: IncomeSummary[], expenses: ExpenseSummary[]) => {
-        const balanceMap = new Map<string, NetBalance>();
-
-        // Process Incomes
-        incomes.forEach(item => {
-            const key = `${item.currency_code}-${item.gold_type || 'default'}`;
-            balanceMap.set(key, {
-                currency_code: item.currency_code,
-                gold_type: item.gold_type || null,
-                total: item.total_amount
-            });
-        });
-
-        // Process Expenses (Subtract)
-        expenses.forEach(item => {
-            const key = `${item.currency_code}-${item.gold_type || 'default'}`;
-            const existing = balanceMap.get(key);
-
-            if (existing) {
-                existing.total -= item.total_amount;
-            } else {
-                // If no income for this currency, balance starts negative
-                balanceMap.set(key, {
-                    currency_code: item.currency_code,
-                    gold_type: item.gold_type || null,
-                    total: -item.total_amount
-                });
-            }
-        });
-
-        // Convert back to array
-        setNetBalances(Array.from(balanceMap.values()));
     };
 
     // Reload data when screen is focused or selectedDate changes
@@ -145,62 +93,37 @@ export const DashboardScreen = () => {
         }, [selectedDate])
     );
 
-    const renderBalanceCard = (item: NetBalance, index: number) => {
-        const isGold = item.currency_code === 'GOLD';
-        let displayAmount = '';
-        let displayLabel = '';
-
-        if (isGold) {
-            const typeLabel = item.gold_type ? GOLD_LABELS[item.gold_type] : 'Altın';
-            if (item.gold_type === 'gram') {
-                displayAmount = `${item.total.toFixed(2)} Gr`;
-            } else {
-                displayAmount = `${item.total} Adet`;
-            }
-            displayLabel = typeLabel;
-        } else {
-            // Standard Currency
-            displayAmount = `${item.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ${CURRENCY_SYMBOLS[item.currency_code] || item.currency_code}`;
-            displayLabel = item.currency_code;
-        }
-
-        const isNegative = item.total < 0;
-        const color = isNegative ? colors.expense : colors.income;
-
-        return (
-            <View key={`balance-${index}`} style={[styles.card, styles.balanceCard]}>
-                <Text style={[styles.amount, { color }]}>{displayAmount}</Text>
-                <Text style={styles.label}>{displayLabel} (Net)</Text>
-            </View>
-        );
-    };
-
-    const renderSummaryCard = (item: IncomeSummary | ExpenseSummary, index: number, type: 'INCOME' | 'EXPENSE') => {
-        const isGold = item.currency_code === 'GOLD';
-        let displayAmount = '';
-        let displayLabel = '';
-
-        if (isGold) {
-            const typeLabel = item.gold_type ? GOLD_LABELS[item.gold_type] : 'Altın';
-            if (item.gold_type === 'gram') displayAmount = `${item.total_amount.toFixed(2)} Gr`;
-            else displayAmount = `${item.total_amount} Adet`;
-            displayLabel = typeLabel;
-        } else {
-            displayAmount = `${item.total_amount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ${CURRENCY_SYMBOLS[item.currency_code]}`;
-            displayLabel = item.currency_code;
-        }
-
-        const amountStyle = type === 'INCOME' ? styles.amountIncome : styles.amountExpense;
-
-        return (
-            <View key={`${type}-${index}`} style={styles.card}>
-                <Text style={amountStyle}>{displayAmount}</Text>
-                <Text style={styles.label}>{displayLabel}</Text>
-            </View>
-        );
-    };
-
     const styles = createStyles(colors);
+
+    const incomeTRY = sumTRY(incomes);
+    const expenseTRY = sumTRY(expenses);
+    const net = incomeTRY - expenseTRY;
+    const spentRatio = incomeTRY > 0 ? expenseTRY / incomeTRY : null;
+    const others = otherNetBalances(incomes, expenses);
+    const breakdownRows = foldBreakdown(breakdown);
+    const hasMonthData = incomeTRY > 0 || expenseTRY > 0 || others.length > 0;
+
+    const renderDebtTile = (title: string, icon: 'arrow-up-circle' | 'arrow-down-circle', tint: string, totals: DebtTotal[]) => (
+        <TouchableOpacity
+            style={styles.debtTile}
+            onPress={() => navigation.navigate('Debts')}
+            accessibilityHint="Borçlar ekranını açar"
+        >
+            <View style={styles.debtTileHeader}>
+                <Ionicons name={icon} size={18} color={tint} />
+                <Text style={styles.debtTileTitle}>{title}</Text>
+            </View>
+            {totals.length === 0 ? (
+                <Text style={styles.debtTileEmpty}>Yok</Text>
+            ) : (
+                totals.map(t => (
+                    <Text key={`${t.currency_code}-${t.gold_type}`} style={styles.debtTileAmount} numberOfLines={1}>
+                        {formatMoney(t.total, t.currency_code, t.gold_type)}
+                    </Text>
+                ))
+            )}
+        </TouchableOpacity>
+    );
 
     return (
         <View style={styles.container}>
@@ -216,63 +139,135 @@ export const DashboardScreen = () => {
             ) : (
                 <ScrollView contentContainerStyle={styles.scrollContent}>
 
-                    {/* Chart Section */}
-                    {chartData.length > 0 && (
-                        <View style={styles.section}>
-                            <View style={styles.chartContainer}>
-                                <Text style={styles.chartTitle}>Aylık Durum (TRY)</Text>
-                                <BarChart
-                                    data={chartData}
-                                    barWidth={60}
-                                    noOfSections={4}
-                                    barBorderRadius={8}
-                                    yAxisThickness={0}
-                                    xAxisThickness={0}
-                                    hideRules
-                                    width={SCREEN_WIDTH - 100}
-                                    height={180}
-                                    spacing={60}
-                                    initialSpacing={20}
-                                    xAxisLabelTextStyle={{ color: colors.chartLabel }}
-                                    yAxisTextStyle={{ color: colors.chartLabel }}
-                                />
+                    {/* Monthly summary (TRY) */}
+                    <View style={styles.heroCard}>
+                        <Text style={styles.heroLabel}>Bu ayın neti</Text>
+                        <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
+                            {net > 0 ? '+' : ''}{formatMoney(net, 'TRY')}
+                        </Text>
+                        {!hasMonthData && <Text style={styles.heroHint}>Bu ay henüz kayıt yok.</Text>}
+
+                        <View style={styles.flowRow}>
+                            <View style={styles.flowItem}>
+                                <View style={[styles.flowIcon, { backgroundColor: colors.income + '26' }]}>
+                                    <Ionicons name="arrow-down" size={16} color={colors.income} />
+                                </View>
+                                <View style={styles.flowText}>
+                                    <Text style={styles.flowLabel}>Gelir</Text>
+                                    <Text style={styles.flowAmount} numberOfLines={1}>{formatMoney(incomeTRY, 'TRY')}</Text>
+                                </View>
+                            </View>
+                            <View style={styles.flowItem}>
+                                <View style={[styles.flowIcon, { backgroundColor: colors.expense + '26' }]}>
+                                    <Ionicons name="arrow-up" size={16} color={colors.expense} />
+                                </View>
+                                <View style={styles.flowText}>
+                                    <Text style={styles.flowLabel}>Gider</Text>
+                                    <Text style={styles.flowAmount} numberOfLines={1}>{formatMoney(expenseTRY, 'TRY')}</Text>
+                                </View>
                             </View>
                         </View>
-                    )}
 
-                    {/* Net Balance Section */}
-                    {netBalances.length > 0 && (
-                        <View style={styles.section}>
-                            <Text style={styles.sectionTitle}>Net Varlık</Text>
-                            <View style={styles.grid}>
-                                {netBalances.map(renderBalanceCard)}
-                            </View>
-                        </View>
-                    )}
-
-                    {/* Income Section */}
-                    <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>Gelir Özeti</Text>
-                        {incomeSummaries.length === 0 ? (
-                            <Text style={styles.emptyText}>Bu ay gelir kaydı yok.</Text>
-                        ) : (
-                            <View style={styles.grid}>
-                                {incomeSummaries.map((item, index) => renderSummaryCard(item, index, 'INCOME'))}
+                        {spentRatio !== null && (
+                            <View style={styles.ratioBlock}>
+                                <View style={styles.track}>
+                                    <View
+                                        style={[
+                                            styles.fill,
+                                            {
+                                                width: `${Math.min(spentRatio, 1) * 100}%`,
+                                                backgroundColor: spentRatio > 1 ? colors.expense : colors.primary,
+                                            },
+                                        ]}
+                                    />
+                                </View>
+                                <Text style={styles.ratioText}>
+                                    {spentRatio > 1
+                                        ? `Gider, geliri %${Math.round((spentRatio - 1) * 100)} aştı`
+                                        : `Gelirin %${Math.round(spentRatio * 100)}'i harcandı`}
+                                </Text>
                             </View>
                         )}
                     </View>
 
-                    {/* Expense Section */}
+                    {/* Spending by category (TRY) */}
                     <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>Gider Özeti</Text>
-                        {expenseSummaries.length === 0 ? (
-                            <Text style={styles.emptyText}>Bu ay gider kaydı yok.</Text>
-                        ) : (
-                            <View style={styles.grid}>
-                                {expenseSummaries.map((item, index) => renderSummaryCard(item, index, 'EXPENSE'))}
-                            </View>
-                        )}
+                        <Text style={styles.sectionTitle}>Harcama dağılımı</Text>
+                        <View style={styles.card}>
+                            {breakdownRows.length === 0 ? (
+                                <Text style={styles.emptyText}>Bu ay TL gider kaydı yok.</Text>
+                            ) : (
+                                breakdownRows.map((row, index) => {
+                                    const share = expenseTRY > 0 ? row.total / expenseTRY : 0;
+                                    const tint = row.color ?? colors.textTertiary;
+                                    return (
+                                        <View
+                                            key={row.category_id}
+                                            style={[styles.breakdownRow, index > 0 && styles.breakdownRowSpaced]}
+                                        >
+                                            <View style={[styles.categoryIcon, { backgroundColor: tint + '26' }]}>
+                                                <Ionicons
+                                                    name={(row.icon ?? 'pricetag') as keyof typeof Ionicons.glyphMap}
+                                                    size={16}
+                                                    color={tint}
+                                                />
+                                            </View>
+                                            <View style={styles.breakdownBody}>
+                                                <View style={styles.breakdownTop}>
+                                                    <Text style={styles.breakdownName} numberOfLines={1}>
+                                                        {row.name ?? 'Kategorisiz'}
+                                                    </Text>
+                                                    <Text style={styles.breakdownAmount}>{formatMoney(row.total, 'TRY')}</Text>
+                                                </View>
+                                                <View style={styles.breakdownBottom}>
+                                                    <View style={[styles.track, styles.breakdownTrack]}>
+                                                        <View
+                                                            style={[
+                                                                styles.fill,
+                                                                { width: `${share * 100}%`, backgroundColor: colors.primary },
+                                                            ]}
+                                                        />
+                                                    </View>
+                                                    <Text style={styles.breakdownShare}>%{Math.round(share * 100)}</Text>
+                                                </View>
+                                            </View>
+                                        </View>
+                                    );
+                                })
+                            )}
+                        </View>
                     </View>
+
+                    {/* Open debts */}
+                    <View style={styles.section}>
+                        <Text style={styles.sectionTitle}>Borç durumu</Text>
+                        <View style={styles.debtRow}>
+                            {renderDebtTile('Borçlarım', 'arrow-up-circle', colors.owe, oweTotals)}
+                            {renderDebtTile('Alacaklarım', 'arrow-down-circle', colors.receivable, receivableTotals)}
+                        </View>
+                    </View>
+
+                    {/* Non-TRY monthly nets (cannot be added to TRY without rates) */}
+                    {others.length > 0 && (
+                        <View style={styles.section}>
+                            <Text style={styles.sectionTitle}>Döviz ve altın (bu ay net)</Text>
+                            <View style={styles.card}>
+                                {others.map((item, index) => (
+                                    <View
+                                        key={`${item.currency_code}-${item.gold_type}`}
+                                        style={[styles.otherRow, index > 0 && styles.breakdownRowSpaced]}
+                                    >
+                                        <Text style={styles.breakdownName}>
+                                            {item.currency_code === 'GOLD' ? 'Altın' : item.currency_code}
+                                        </Text>
+                                        <Text style={styles.breakdownAmount}>
+                                            {item.total > 0 ? '+' : ''}{formatMoney(item.total, item.currency_code, item.gold_type)}
+                                        </Text>
+                                    </View>
+                                ))}
+                            </View>
+                        </View>
+                    )}
 
                 </ScrollView>
             )}
@@ -300,94 +295,205 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
     scrollContent: {
         paddingTop: 20,
-        paddingHorizontal: 20,
+        paddingHorizontal: 16,
         paddingBottom: 40,
     },
-    section: {
-        marginBottom: 24,
-    },
-    sectionTitle: {
-        fontSize: 18,
-        fontWeight: '600',
-        color: colors.text,
-        marginBottom: 12,
-        marginLeft: 4,
-    },
-    grid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 12,
-    },
-    card: {
-        backgroundColor: colors.card,
-        borderRadius: 16,
-        padding: 16,
-        minWidth: '45%',
-        flex: 1,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        elevation: 2,
-        alignItems: 'center',
-        justifyContent: 'center',
+
+    // Hero
+    heroCard: {
+        backgroundColor: colors.surface,
+        borderRadius: 20,
+        padding: 20,
         borderWidth: 1,
         borderColor: colors.border,
     },
-    balanceCard: {
-        backgroundColor: colors.card,
-        borderColor: colors.border,
-    },
-    amount: {
-        fontSize: 20,
-        fontWeight: '800',
-        marginBottom: 4,
-    },
-    amountIncome: {
-        fontSize: 18,
-        fontWeight: '700',
-        color: colors.income,
-        marginBottom: 4,
-    },
-    amountExpense: {
-        fontSize: 18,
-        fontWeight: '700',
-        color: colors.expense,
-        marginBottom: 4,
-    },
-    label: {
-        fontSize: 13,
+    heroLabel: {
+        fontSize: 14,
         color: colors.textSecondary,
         fontWeight: '500',
+    },
+    heroAmount: {
+        fontSize: 34,
+        fontWeight: '800',
+        color: colors.text,
+        marginTop: 4,
+        fontVariant: ['tabular-nums'],
+    },
+    heroHint: {
+        fontSize: 13,
+        color: colors.textTertiary,
+        marginTop: 4,
+    },
+    flowRow: {
+        flexDirection: 'row',
+        gap: 12,
+        marginTop: 20,
+    },
+    flowItem: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.surfaceMuted,
+        borderRadius: 14,
+        padding: 12,
+    },
+    flowIcon: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 10,
+    },
+    flowText: {
+        flex: 1,
+    },
+    flowLabel: {
+        fontSize: 12,
+        color: colors.textSecondary,
+    },
+    flowAmount: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: colors.text,
+        marginTop: 2,
+        fontVariant: ['tabular-nums'],
+    },
+    ratioBlock: {
+        marginTop: 16,
+    },
+    track: {
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: colors.surfaceMuted,
+        overflow: 'hidden',
+    },
+    fill: {
+        height: '100%',
+        borderRadius: 4,
+    },
+    ratioText: {
+        fontSize: 12,
+        color: colors.textSecondary,
+        marginTop: 6,
+    },
+
+    // Sections
+    section: {
+        marginTop: 24,
+    },
+    sectionTitle: {
+        fontSize: 17,
+        fontWeight: '700',
+        color: colors.text,
+        marginBottom: 10,
+        marginLeft: 4,
+    },
+    card: {
+        backgroundColor: colors.surface,
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: colors.border,
     },
     emptyText: {
         color: colors.textTertiary,
         fontStyle: 'italic',
-        marginLeft: 4,
     },
-    chartContainer: {
-        backgroundColor: colors.chartBackground,
-        borderRadius: 16,
-        padding: 20,
-        paddingBottom: 10,
+
+    // Breakdown
+    breakdownRow: {
+        flexDirection: 'row',
         alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        elevation: 2,
     },
-    chartTitle: {
+    breakdownRowSpaced: {
+        marginTop: 14,
+    },
+    categoryIcon: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 12,
+    },
+    breakdownBody: {
+        flex: 1,
+    },
+    breakdownTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'baseline',
+    },
+    breakdownName: {
+        flexShrink: 1,
         fontSize: 14,
         fontWeight: '600',
-        color: colors.chartLabel,
-        marginBottom: 20,
-        alignSelf: 'flex-start',
+        color: colors.text,
+        marginRight: 8,
     },
-    chartLabel: {
-        color: colors.chartLabel,
-        fontSize: 12,
+    breakdownAmount: {
+        fontSize: 14,
         fontWeight: '600',
-        marginBottom: 6,
-    }
+        color: colors.text,
+        fontVariant: ['tabular-nums'],
+    },
+    breakdownBottom: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 6,
+    },
+    breakdownTrack: {
+        flex: 1,
+        height: 6,
+        borderRadius: 3,
+    },
+    breakdownShare: {
+        width: 40,
+        textAlign: 'right',
+        fontSize: 12,
+        color: colors.textSecondary,
+        fontVariant: ['tabular-nums'],
+    },
+    otherRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+
+    // Debts
+    debtRow: {
+        flexDirection: 'row',
+        gap: 12,
+    },
+    debtTile: {
+        flex: 1,
+        backgroundColor: colors.surface,
+        borderRadius: 16,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: colors.border,
+        minHeight: 88,
+    },
+    debtTileHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginBottom: 8,
+    },
+    debtTileTitle: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: colors.textSecondary,
+    },
+    debtTileAmount: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: colors.text,
+        fontVariant: ['tabular-nums'],
+    },
+    debtTileEmpty: {
+        fontSize: 14,
+        color: colors.textTertiary,
+    },
 });

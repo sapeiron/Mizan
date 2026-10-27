@@ -10,6 +10,23 @@ export const toLocalDateString = (date: Date): string => {
     return `${y}-${m}-${d}`;
 };
 
+const CURRENCY_SYMBOLS: Record<string, string> = { TRY: '₺', USD: '$', EUR: '€' };
+const GOLD_UNIT_LABELS: Record<string, string> = { ceyrek: 'çeyrek', yarim: 'yarım', tam: 'tam' };
+
+/**
+ * Formats an amount with its unit: "1.250,50 ₺", "12,5 gr altın", "3 çeyrek".
+ */
+export const formatMoney = (value: number, currency: string, goldType?: string | null): string => {
+    if (currency === 'GOLD') {
+        if (!goldType || goldType === 'gram') {
+            return `${value.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} gr altın`;
+        }
+        return `${value.toLocaleString('tr-TR')} ${GOLD_UNIT_LABELS[goldType] ?? goldType}`;
+    }
+    const formatted = value.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${formatted} ${CURRENCY_SYMBOLS[currency] ?? currency}`;
+};
+
 /**
  * Parses a stored YYYY-MM-DD as a local date.
  * new Date('YYYY-MM-DD') would be UTC midnight instead.

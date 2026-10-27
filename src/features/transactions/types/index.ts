@@ -52,6 +52,20 @@ export interface IncomeSummary {
     total_amount: number;
 }
 
+export interface CategoryTotal {
+    category_id: string;
+    name: string | null;
+    icon: string | null;
+    color: string | null;
+    total: number;
+}
+
+export interface DebtTotal {
+    currency_code: CurrencyCode;
+    gold_type: GoldType | null;
+    total: number;
+}
+
 export interface ExpenseSummary {
     currency_code: CurrencyCode;
     gold_type: GoldType | null;

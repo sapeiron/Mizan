@@ -45,7 +45,7 @@ src/
     services/NotificationService.ts  local bildirim kanal/izin/planlama/iptal
     theme/colors.ts           lightColors / darkColors (yalnızca Dashboard kullanıyor)
     theme/ThemeContext.tsx    light | dark | system
-  core/utils/format.ts        toLocalDateString, parseLocalDate, parseAmount, amountToInput
+  core/utils/format.ts        toLocalDateString, parseLocalDate, parseAmount, amountToInput, formatMoney
   core/utils/pickDateTime.ts  pickDateTimeAndroid (Android'de datetime modu yok: tarih + saat diyaloğu)
   components/
     SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)
@@ -63,7 +63,7 @@ src/
     RootNavigator.tsx         Stack: "Root" -> TabNavigator
     TabNavigator.tsx          Dashboard, Income, Expense, Debts, Settings
   screens/
-    DashboardScreen.tsx       Ay seçici, TRY bar grafik, aylık net, gelir/gider özet kartları (temalı)
+    DashboardScreen.tsx       MonthSelector; ay neti (TL) + gelir/gider + harcama oranı; kategori dağılımı (TL, ilk 5 + Diğer); borç durumu; döviz/altın netleri. Grafik kütüphanesi şu an kullanılmıyor (paket peer-dep nedeniyle duruyor)
     IncomeScreen.tsx          Form (ekle/düzenle: editingId) + bu ayın gelir listesi + silme
     ExpenseScreen.tsx         Form (ekle/düzenle) + vade/hatırlatma + bu ayın listesi + silme
     DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekle/düzenle/sil modalı (editingDebt), kısmi ödeme modalı

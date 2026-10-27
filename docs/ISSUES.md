@@ -13,7 +13,7 @@
 - [x] **BUG-06 (O) Geçmiş tarihli hatırlatma 5 sn sonra tetikleniyor.** _Düzeltildi 2026-10-27: formlar kaydetmeden uyarıyor; servis geçmiş tarihte hata fırlatıyor._ `NotificationService.scheduleNotification` geçmiş tarihi sessizce "şimdi+5sn"ye çeviriyor. Kullanıcı uyarılmalı ya da planlanmamalı.
 - [x] **BUG-07 (O) Veri silme / içe aktarma bildirimleri temizlemiyor.** _Düzeltildi 2026-10-27: `NotificationService.cancelAll`; `clearAllData` iptal ediyor; içe aktarma commit sonrası iptal + gelecek tarihli hatırlatmaları yeniden kuruyor (`rescheduleReminders`)._ `clearAllData` ve `importData` planlı bildirimleri iptal etmiyor; içe aktarılan `notification_id`'ler bu cihazda geçersiz, hatırlatmalar yeniden planlanmıyor.
 - [x] **BUG-08 (O) Kategori seçimi yok.** _Düzeltildi 2026-10-27: `CategoryPicker`, zorunlu seçim, listelerde kategori. Eski kayıtlar kendi kategorilerinde (Maaş/Market) kalır._ Tüm gelirler "Maaş", tüm giderler "Market" kategorisine yazılıyor (`category_id` sabit).
-- [ ] **BUG-09 (O) "Net Varlık" yanıltıcı.** Dashboard'daki değer yalnızca seçili ayın gelir − gideri; gerçek varlık (hesap bakiyesi, yatırım, borç) değil.
+- [x] **BUG-09 (O) "Net Varlık" yanıltıcı.** _2026-10-27: Dashboard yenilendi, etiket "Bu ayın neti". Gerçek net varlık Faz 7._ Dashboard'daki değer yalnızca seçili ayın gelir − gideri; gerçek varlık (hesap bakiyesi, yatırım, borç) değil.
 - [x] **BUG-10 (D) Gelir/Gider listeleri yalnızca içinde bulunulan ayı gösteriyor.** _Düzeltildi 2026-10-27: ortak `MonthSelector` listelerin üstünde._
 - [x] **BUG-19 (O) Ayın 29–31'inde önceki aya geçilemiyor.** Dashboard `setMonth(getMonth() - 1)` taşıyordu (31 Ekim -> "31 Eylül" -> 1 Ekim). _Düzeltildi 2026-10-27: `MonthSelector` her zaman ayın 1'ini üretir._
 - [ ] **BUG-11 (D) İçe aktarma transaction'ı.** `BEGIN/COMMIT` `execAsync` ile elle yönetiliyor; expo-sqlite'ın `withExclusiveTransactionAsync`'i daha güvenli. Ayrıca yedek dosyasındaki alanlar tip/şema kontrolünden geçmiyor.
@@ -36,7 +36,7 @@
 
 ## Teknik borç
 
-- [ ] **TD-01 Kopyalanmış sabitler/formatlayıcılar**: `CURRENCY_SYMBOLS`, `GOLD_LABELS`, `formatTransactionAmount` 4 dosyada (etiketler farklı: "Gram Altın" vs "Gram").
+- [ ] **TD-01 Kopyalanmış sabitler/formatlayıcılar** _(kısmen: ortak `formatMoney` `core/utils/format.ts`'te, Dashboard kullanıyor; Income/Expense/Debts ekranları hâlâ kendi kopyalarını kullanıyor)_: `CURRENCY_SYMBOLS`, `GOLD_LABELS`, `formatTransactionAmount` 4 dosyada (etiketler farklı: "Gram Altın" vs "Gram").
 - [x] **TD-02 Migration sürümlemesi yok.** _Düzeltildi 2026-10-27: `src/core/database/migrations.ts`, `PRAGMA user_version` tabanlı; v1 = taban şema. Cihaz DB'si v1'e geçti, veri korundu._
 - [ ] **TD-03 Para `REAL`**: kayan nokta yuvarlama hatası riski (ör. kısmi ödemelerde `remaining_amount` 0.0000001 kalabilir). Seçenek: kuruş cinsinden INTEGER ya da her işlemde 2 haneye yuvarlama.
 - [ ] **TD-04 UI tutarsızlığı** _(kısmen: tüm `Alert.alert` -> `AppAlert`, tüm emojiler kaldırıldı, ekranlarda ham hex yok; kalan: `TouchableOpacity` -> `Pressable` ve Borçlar kart butonlarının ~36dp dokunma hedefi)_: sabit hex renkler, `TouchableOpacity` (Pressable + ripple önerilir), emoji ikonlar (☀️🌙📱✅❌), dokunma hedefleri < 44dp (kart içi butonlar ~28dp).
@@ -44,5 +44,5 @@
 - [x] **TD-06 `.gradle/` ve `.idea/`** `.gitignore`'a eklendi (2026-10-27).
 - [ ] **TD-10 Bildirim metinleri kopyalı**: "Ödeme Hatırlatması" başlık/gövde şablonları `ExpenseScreen`, `DebtsScreen` ve `BackupService.rescheduleReminders`'ta tekrar ediyor. Faz 6'da (taksit hatırlatmaları) tek yere toplanmalı.
 - [ ] **TD-07 Test yok**: servis katmanı (özellikle tarih/tutar yardımcıları) için birim test altyapısı yok.
-- [ ] **TD-08 `DebtsService.getDebtSummary` kullanılmıyor**; Dashboard borçları hiç göstermiyor.
+- [x] **TD-08 `DebtsService.getDebtSummary` kullanılmıyor.** _2026-10-27: Dashboard "Borç durumu" kartlarında kullanılıyor; artık `gold_type` ile de gruplar._
 - [x] **TD-09 Commit edilmemiş iş**: 12 dosyadaki bekleyen değişiklik `dev` dalında `6f406fc` ile commit'lendi (2026-10-27).

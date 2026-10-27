@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import { getDB } from '../../../core/database/db';
-import { CreateDebtDTO, Debt } from '../types';
+import { CreateDebtDTO, Debt, DebtTotal, DebtType } from '../types';
 
 import { NotificationService } from '../../../core/services/NotificationService';
 import { toLocalDateString } from '../../../core/utils/format';
@@ -289,17 +289,18 @@ export const DebtsService = {
     },
 
     /**
-     * Fetches the total amount for a specific debt type (e.g. Total I Owe).
-     * Could be used for dashboard summaries later.
+     * Open (unsettled) remaining totals for a debt type, per currency and
+     * gold type (gram and çeyrek must not be summed together).
      */
-    getDebtSummary: async (type: 'OWE' | 'RECEIVABLE'): Promise<{ currency_code: string, total: number }[]> => {
+    getDebtSummary: async (type: DebtType): Promise<DebtTotal[]> => {
         const db = getDB();
-        return db.getAllAsync<{ currency_code: string, total: number }>(
+        return db.getAllAsync<DebtTotal>(
             `
-          SELECT currency_code, SUM(remaining_amount) as total
+          SELECT currency_code, gold_type, SUM(remaining_amount) as total
           FROM ${TABLE_NAME}
           WHERE type = ? AND is_settled = 0
-          GROUP BY currency_code
+          GROUP BY currency_code, gold_type
+          ORDER BY currency_code = 'TRY' DESC, currency_code
           `,
             [type]
         );

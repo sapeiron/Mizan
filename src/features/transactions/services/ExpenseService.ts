@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import { getDB } from '../../../core/database/db';
-import { CreateIncomeDTO, IncomeSummary, Transaction } from '../types';
+import { CategoryTotal, CreateIncomeDTO, CurrencyCode, IncomeSummary, Transaction } from '../types';
 import { NotificationService } from '../../../core/services/NotificationService';
 
 // Reusing types from Income (CreateIncomeDTO) for simplicity since fields are identical
@@ -112,6 +112,34 @@ export const ExpenseService = {
       ORDER BY t.date DESC, t.created_at DESC
       `,
             [datePattern]
+        );
+    },
+
+    /**
+     * Monthly expense totals per category for one currency, largest first.
+     * Currencies are not mixed: there is no exchange-rate conversion yet.
+     */
+    getMonthlyCategoryBreakdown: async (
+        year: number,
+        month: number,
+        currency: CurrencyCode
+    ): Promise<CategoryTotal[]> => {
+        const db = getDB();
+        const datePattern = `${year}-${month.toString().padStart(2, '0')}%`;
+
+        return db.getAllAsync<CategoryTotal>(
+            `
+      SELECT t.category_id, c.name, c.icon, c.color, SUM(t.amount) AS total
+      FROM ${TABLE_NAME} t
+      LEFT JOIN categories c ON c.id = t.category_id
+      WHERE t.type = 'EXPENSE'
+        AND t.currency_code = ?
+        AND t.date LIKE ?
+        AND t.deleted_at IS NULL
+      GROUP BY t.category_id
+      ORDER BY total DESC
+      `,
+            [currency, datePattern]
         );
     },
 

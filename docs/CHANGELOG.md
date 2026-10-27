@@ -2,6 +2,13 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Dashboard yenileme (kullanıcı isteği)
+
+- **Neden:** Kullanıcı: ana sayfadaki grafik daha kullanışlı ve göze hitap eden olsun; grafik şart değil.
+- **Form seçimi (dataviz skill):** 2 değerli bar grafik yerine kahraman sayı (ay neti) + iki stat; kategori dağılımı için sıralı yatay çubuk listesi (tek renk = primary, kategori kimliği ikon rengiyle; metinler metin token'larında). Döviz/altın TL'ye çevrilemediği için ayrı liste.
+- **Ne:** `ExpenseService.getMonthlyCategoryBreakdown(year, month, currency)`; `DebtsService.getDebtSummary` artık `gold_type` ile gruplar ve `DebtTotal` döner; tipler `CategoryTotal`, `DebtTotal`; `format.ts` `formatMoney`. `DashboardScreen` baştan yazıldı (BarChart kaldırıldı; borç kutuları Borçlar sekmesine götürür).
+- **Doğrulama:** `tsc` temiz; cihaz ekran görüntüsü: net +410 ₺, gelir 1.000, gider 590, %59 çubuğu, Borç Ödemesi %85 / Kira %15, borç kutuları. Yeni hata yok.
+
 ## 2026-10-27 — Faz 3 / Adım 4: Listelerde ay seçimi (BUG-10, BUG-19)
 
 - **Ne:** Yeni `components/MonthSelector.tsx`. Dashboard'daki elle yazılmış ay seçici (+ `handlePrevMonth/NextMonth/isNextDisabled` ve stilleri) bununla değiştirildi. Gelir/Gider: "Bu Ayki …" yerine "Gelirler/Giderler" + `MonthSelector`; `listMonth` state'i, `useFocusEffect` bağımlılığı `[listMonth]`.

@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { runMigrations } from './migrations';
 
 // Database name
 const DB_NAME = 'mizan.db';
@@ -7,95 +8,15 @@ const DB_NAME = 'mizan.db';
 const db = SQLite.openDatabaseSync(DB_NAME);
 
 /**
- * Initializes the database by creating necessary tables if they don't exist.
- * Follows the schema defined in database_schema.md.
+ * Initializes the database: enables foreign keys, applies pending schema
+ * migrations (see migrations.ts), then seeds default data.
  */
-// DB Initialization & Migration
 export const initDatabase = async () => {
   try {
-    await db.execAsync(`
-      PRAGMA foreign_keys = ON;
+    // Must run outside a transaction, so before migrations
+    await db.execAsync('PRAGMA foreign_keys = ON;');
 
-      -- 1. Currencies Table
-      CREATE TABLE IF NOT EXISTS currencies (
-        code TEXT PRIMARY KEY NOT NULL,
-        symbol TEXT NOT NULL,
-        name_tr TEXT NOT NULL,
-        is_active INTEGER DEFAULT 1
-      );
-
-      -- 2. Categories Table
-      CREATE TABLE IF NOT EXISTS categories (
-        id TEXT PRIMARY KEY NOT NULL,
-        name TEXT NOT NULL,
-        type TEXT NOT NULL CHECK (type IN ('INCOME', 'EXPENSE')),
-        icon TEXT,
-        color TEXT,
-        is_archived INTEGER DEFAULT 0,
-        created_at TEXT DEFAULT (datetime('now')),
-        updated_at TEXT DEFAULT (datetime('now'))
-      );
-
-      -- 3. Transactions Table (Income & Expense)
-      CREATE TABLE IF NOT EXISTS transactions (
-        id TEXT PRIMARY KEY NOT NULL,
-        amount REAL NOT NULL,
-        currency_code TEXT NOT NULL,
-        gold_type TEXT CHECK (gold_type IN ('gram', 'ceyrek', 'yarim', 'tam') OR gold_type IS NULL),
-        category_id TEXT NOT NULL,
-        note TEXT,
-        date TEXT NOT NULL,
-        type TEXT NOT NULL CHECK (type IN ('INCOME', 'EXPENSE')),
-        due_date TEXT,
-        reminder_date TEXT,
-        notification_id TEXT,
-        created_at TEXT DEFAULT (datetime('now')),
-        updated_at TEXT DEFAULT (datetime('now')),
-        deleted_at TEXT,
-        FOREIGN KEY (currency_code) REFERENCES currencies (code),
-        FOREIGN KEY (category_id) REFERENCES categories (id)
-      );
-
-      -- 4. Debts Table (Owe & Receivables)
-      CREATE TABLE IF NOT EXISTS debts (
-        id TEXT PRIMARY KEY NOT NULL,
-        contact_name TEXT NOT NULL,
-        amount REAL NOT NULL,
-        remaining_amount REAL NOT NULL,
-        currency_code TEXT NOT NULL,
-        gold_type TEXT CHECK (gold_type IN ('gram', 'ceyrek', 'yarim', 'tam') OR gold_type IS NULL),
-        type TEXT NOT NULL CHECK (type IN ('OWE', 'RECEIVABLE')),
-        due_date TEXT,
-        reminder_date TEXT,
-        notification_id TEXT,
-        note TEXT,
-        is_settled INTEGER DEFAULT 0,
-        settled_at TEXT,
-        created_at TEXT DEFAULT (datetime('now')),
-        updated_at TEXT DEFAULT (datetime('now')),
-        FOREIGN KEY (currency_code) REFERENCES currencies (code)
-      );
-    `);
-
-    // Simple Migration Check: Add columns if they don't exist
-    // This is a naive migration strategy suitable for this stage.
-    try {
-      await db.execAsync(`ALTER TABLE transactions ADD COLUMN due_date TEXT;`);
-    } catch (e) { /* Ignore if exists */ }
-    try {
-      await db.execAsync(`ALTER TABLE transactions ADD COLUMN reminder_date TEXT;`);
-    } catch (e) { /* Ignore if exists */ }
-    try {
-      await db.execAsync(`ALTER TABLE transactions ADD COLUMN notification_id TEXT;`);
-    } catch (e) { /* Ignore if exists */ }
-
-    try {
-      await db.execAsync(`ALTER TABLE debts ADD COLUMN reminder_date TEXT;`);
-    } catch (e) { /* Ignore if exists */ }
-    try {
-      await db.execAsync(`ALTER TABLE debts ADD COLUMN notification_id TEXT;`);
-    } catch (e) { /* Ignore if exists */ }
-
+    await runMigrations(db);
 
     // Seed Initial Data (Currencies)
     await seedCurrencies();

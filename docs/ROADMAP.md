@@ -12,7 +12,7 @@ Hedef: girilen her kayıt doğru tarih ve tutarla saklanır.
 - [x] `src/core/utils/format.ts`: `toLocalDateString`, `parseAmount` (virgül/nokta) (BUG-01, BUG-02)
 - [x] Tüm formlarda tutar doğrulaması (> 0, sayı) (BUG-02)
 - [ ] `formatMoney`, `formatGold` ve kopya sabitlerin birleştirilmesi (BUG-12, TD-01) — Faz 2 bileşenleriyle birlikte
-- [ ] `PRAGMA user_version` tabanlı migration altyapısı (TD-02) — yeni tablolardan önce şart
+- [x] `PRAGMA user_version` tabanlı migration altyapısı (TD-02) — 2026-10-27, şema v1
 - [ ] Bildirim yönlendirmesi düzeltmesi (BUG-05), geçmiş tarihli hatırlatma (BUG-06), sil/içe aktarda bildirim temizliği (BUG-07)
 - [ ] `.gitignore`: `.gradle/`, `.idea/` (TD-06)
 - Doğrulama: gece 01:00'de kayıt -> doğru gün; `12,50` -> 12.5; bildirime tıklama -> Borçlar ekranı.

@@ -35,7 +35,8 @@ App.tsx                       DB init, bildirim izni, bildirime tıklama -> navi
 index.ts                      registerRootComponent
 src/
   core/
-    database/db.ts            Şema (CREATE IF NOT EXISTS), naive ALTER migration, seed, clearAllData, getDB
+    database/db.ts            initDatabase (FK + migration + seed), clearAllData, getDB
+    database/migrations.ts    Sürümlü şema migration'ları (user_version)
     services/BackupService.ts JSON dışa/içe aktarma (içe aktarma tüm tabloları siler)
     services/NotificationService.ts  local bildirim kanal/izin/planlama/iptal
     theme/colors.ts           lightColors / darkColors (yalnızca Dashboard kullanıyor)
@@ -73,7 +74,11 @@ Para tutarları `REAL`. Tarihler `TEXT`. ID'ler `TEXT` (UUID, `expo-crypto`). `P
 - **debts**: `id`, `contact_name`, `amount`, `remaining_amount`, `currency_code` FK, `gold_type`, `type` (OWE|RECEIVABLE), `due_date`, `reminder_date`, `notification_id`, `note`, `is_settled`, `settled_at`, zaman damgaları
   - Ödeme geçmişi tablosu yok; kısmi ödeme yalnızca `remaining_amount`'u düşürür.
 
-Migration: `initDatabase` içinde `ALTER TABLE ... ADD COLUMN` try/catch ile. Sürümleme (`PRAGMA user_version`) yok.
+**Şema sürümü: v1** (`PRAGMA user_version`).
+
+Migration: `src/core/database/migrations.ts` -> `MIGRATIONS[i]` sürümü i'den i+1'e çıkarır; her biri sürüm artışıyla birlikte tek transaction'da çalışır. `initDatabase` sırası: `PRAGMA foreign_keys = ON` -> `runMigrations` -> seed. Uygulamadan yeni bir DB sürümüyle karşılaşılırsa hata fırlatır.
+- Şema değişikliği = listeye **yeni** migration ekle; yayınlanmış migration'ı asla düzenleme.
+- Test yöntemi: `migrations.ts` yalnızca `import type` kullanır; Node 25'te `node --experimental-strip-types` + `node:sqlite` shim ile çalıştırılabilir (örnek: v0 sahte DB, boş DB, cihaz kopyası). Cihaz DB kopyası: `adb exec-out run-as com.shambaiia.Mizan cat files/SQLite/mizan.db > x.db` (kişisel veri: işten sonra sil).
 
 Aylık sorgular `date LIKE 'YYYY-MM%'` ile yapılıyor. Para birimleri arası çevrim yok; özetler `(currency_code, gold_type)` bazında gruplanıyor.
 

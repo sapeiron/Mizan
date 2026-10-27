@@ -2,6 +2,13 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Faz 1 / Adım 2: Sürümlü migration altyapısı (TD-02)
+
+- **Ne:** Yeni `src/core/database/migrations.ts` (`runMigrations`, `LATEST_SCHEMA_VERSION`). v1 = mevcut taban şema + eski try/catch `ALTER` sütunları (`PRAGMA table_info` kontrolüyle). `db.ts`'teki şema SQL'i ve try/catch blokları kaldırıldı.
+- **Neden:** Faz 4–6'daki yeni tablolar (hesaplar, yatırımlar, taksitler) için sıralı, geri alınabilir şema değişikliği gerekiyordu.
+- **Doğrulama:** Node + `node:sqlite` shim ile: v0 (eski sütunsuz) DB -> v1, veri korundu, ikinci çalıştırma no-op, boş DB -> v1, ileri sürüm reddedildi. Cihaz: logcat `Database migrated to v1`; çekilen kopyada `user_version=1`, tüm sütunlar var, 2 işlem + 7 kategori korunmuş (kopya silindi). `tsc` temiz.
+- **Not:** Düzenleme sırasında Fast Refresh ara durumda bir kez `runMigrations doesn't exist` logladı (import henüz eklenmemişti); sonraki yeniden yükleme başarılı.
+
 ## 2026-10-27 — Faz 2 / Adım 3: Ayarlar, Genel Bakış ve uygulama kabuğu teması
 
 - **Ne:**

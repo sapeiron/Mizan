@@ -109,8 +109,7 @@ export const BackupService = {
                 await db.execAsync(`
                     DELETE FROM transactions;
                     DELETE FROM debts;
-                    DELETE FROM reminders;
-                    DELETE FROM categories; 
+                    DELETE FROM categories;
                 `);
 
                 // Insert Categories
@@ -124,16 +123,16 @@ export const BackupService = {
                 // Insert Transactions
                 for (const t of backupData.data.transactions) {
                     await db.runAsync(
-                        `INSERT INTO transactions (id, amount, currency_code, gold_type, category_id, note, date, type, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [t.id, t.amount, t.currency_code, t.gold_type, t.category_id, t.note, t.date, t.type, t.created_at, t.updated_at, t.deleted_at]
+                        `INSERT INTO transactions (id, amount, currency_code, gold_type, category_id, note, date, type, due_date, reminder_date, notification_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [t.id, t.amount, t.currency_code, t.gold_type, t.category_id, t.note, t.date, t.type, t.due_date ?? null, t.reminder_date ?? null, t.notification_id ?? null, t.created_at, t.updated_at, t.deleted_at]
                     );
                 }
 
                 // Insert Debts
                 for (const d of backupData.data.debts) {
                     await db.runAsync(
-                        `INSERT INTO debts (id, contact_name, amount, remaining_amount, currency_code, gold_type, type, due_date, note, is_settled, settled_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [d.id, d.contact_name, d.amount, d.remaining_amount, d.currency_code, d.gold_type, d.type, d.due_date, d.note, d.is_settled, d.settled_at, d.created_at, d.updated_at]
+                        `INSERT INTO debts (id, contact_name, amount, remaining_amount, currency_code, gold_type, type, due_date, reminder_date, notification_id, note, is_settled, settled_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [d.id, d.contact_name, d.amount, d.remaining_amount, d.currency_code, d.gold_type, d.type, d.due_date, d.reminder_date ?? null, d.notification_id ?? null, d.note, d.is_settled, d.settled_at, d.created_at, d.updated_at]
                     );
                 }
 

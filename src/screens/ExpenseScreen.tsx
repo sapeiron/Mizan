@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
     View,
     Text,
@@ -7,13 +7,38 @@ import {
     StyleSheet,
     Alert,
     ActivityIndicator,
+    ScrollView,
     Platform
 } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { useFocusEffect } from '@react-navigation/native';
 import { ExpenseService } from '../features/transactions/services/ExpenseService';
-import { CurrencyCode, GoldType } from '../features/transactions/types';
+import { CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
 import { NotificationService } from '../core/services/NotificationService';
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+    TRY: '₺',
+    USD: '$',
+    EUR: '€',
+    GOLD: 'Altın',
+};
+
+const GOLD_LABELS: Record<string, string> = {
+    gram: 'Gram',
+    ceyrek: 'Çeyrek',
+    yarim: 'Yarım',
+    tam: 'Tam',
+};
+
+const formatTransactionAmount = (item: Transaction): string => {
+    if (item.currency_code === 'GOLD') {
+        const typeLabel = item.gold_type ? GOLD_LABELS[item.gold_type] : 'Altın';
+        if (item.gold_type === 'gram') return `${item.amount.toFixed(2)} Gr`;
+        return `${item.amount} Adet ${typeLabel}`;
+    }
+    return `${item.amount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ${CURRENCY_SYMBOLS[item.currency_code]}`;
+};
 
 export default function ExpenseScreen() {
     const [amount, setAmount] = useState('');
@@ -23,12 +48,35 @@ export default function ExpenseScreen() {
     const [loading, setLoading] = useState(false);
 
     // Date State
+    const [showTxDatePicker, setShowTxDatePicker] = useState(false);
     const [showDuePicker, setShowDuePicker] = useState(false);
     const [showReminderPicker, setShowReminderPicker] = useState(false);
+    const [txDate, setTxDate] = useState<Date>(new Date());
     const [dueDate, setDueDate] = useState<Date | null>(null);
     const [reminderDate, setReminderDate] = useState<Date | null>(null);
 
-    const today = new Date().toISOString().split('T')[0];
+    // This month's expense records
+    const [records, setRecords] = useState<Transaction[]>([]);
+    const [listLoading, setListLoading] = useState(false);
+
+    const loadRecords = async () => {
+        try {
+            setListLoading(true);
+            const now = new Date();
+            const data = await ExpenseService.getMonthlyExpenses(now.getFullYear(), now.getMonth() + 1);
+            setRecords(data);
+        } catch (error) {
+            console.error('Failed to load expenses', error);
+        } finally {
+            setListLoading(false);
+        }
+    };
+
+    useFocusEffect(
+        useCallback(() => {
+            loadRecords();
+        }, [])
+    );
 
     const scheduleReminderIfNeeded = async (description: string): Promise<string | undefined> => {
         if (!reminderDate) return undefined;
@@ -67,21 +115,21 @@ export default function ExpenseScreen() {
                 currency_code: currency,
                 gold_type: currency === 'GOLD' ? goldType : null,
                 category_id: 'cat_market',
-                date: today,
+                date: txDate.toISOString().split('T')[0],
                 note: note || undefined,
                 due_date: dueDate?.toISOString(),
                 reminder_date: reminderDate?.toISOString(),
                 notification_id: notifId
             });
 
-            Alert.alert('✅ Başarılı', 'Gider kaydedildi');
-
             setAmount('');
             setNote('');
             setCurrency('TRY');
             setGoldType(null);
+            setTxDate(new Date());
             setDueDate(null);
             setReminderDate(null);
+            await loadRecords();
         } catch (error) {
             Alert.alert('❌ Hata', 'Gider kaydedilemedi');
             console.error(error);
@@ -93,10 +141,12 @@ export default function ExpenseScreen() {
     const handleDateChange = (
         event: DateTimePickerEvent,
         selectedDate: Date | undefined,
-        type: 'DUE' | 'REMINDER'
+        type: 'TX' | 'DUE' | 'REMINDER'
     ) => {
         // Always hide the picker first
-        if (type === 'DUE') {
+        if (type === 'TX') {
+            setShowTxDatePicker(false);
+        } else if (type === 'DUE') {
             setShowDuePicker(false);
         } else {
             setShowReminderPicker(false);
@@ -104,7 +154,10 @@ export default function ExpenseScreen() {
 
         // Only update the date if user confirmed (not cancelled)
         if (event.type === 'set' && selectedDate) {
-            if (type === 'DUE') {
+            if (type === 'TX') {
+                const today = new Date();
+                setTxDate(selectedDate > today ? today : selectedDate);
+            } else if (type === 'DUE') {
                 setDueDate(selectedDate);
             } else {
                 setReminderDate(selectedDate);
@@ -113,8 +166,30 @@ export default function ExpenseScreen() {
         // If user cancelled (event.type === 'dismissed'), do nothing
     };
 
+    const handleDelete = (item: Transaction) => {
+        Alert.alert(
+            'Kaydı Sil',
+            `${formatTransactionAmount(item)} tutarındaki gider kaydını silmek istiyor musunuz?`,
+            [
+                { text: 'İptal', style: 'cancel' },
+                {
+                    text: 'Sil',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await ExpenseService.deleteExpense(item.id);
+                            await loadRecords();
+                        } catch (e) {
+                            Alert.alert('Hata', 'Kayıt silinemedi');
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
     return (
-        <View style={styles.container}>
+        <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Text style={styles.title}>Gider Ekle</Text>
 
             <Text style={styles.label}>Tutar</Text>
@@ -154,7 +229,21 @@ export default function ExpenseScreen() {
                 </>
             )}
 
-            {/* Date Pickers */}
+            <Text style={styles.label}>İşlem Tarihi</Text>
+            <TouchableOpacity style={styles.dateButton} onPress={() => setShowTxDatePicker(true)}>
+                <Text style={styles.dateButtonText}>{txDate.toLocaleDateString('tr-TR')}</Text>
+            </TouchableOpacity>
+            {showTxDatePicker && (
+                <DateTimePicker
+                    value={txDate}
+                    mode="date"
+                    maximumDate={new Date()}
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    onChange={(e, d) => handleDateChange(e, d, 'TX')}
+                />
+            )}
+
+            {/* Due & Reminder Pickers */}
             <View style={{ flexDirection: 'row', gap: 12 }}>
                 <View style={{ flex: 1 }}>
                     <Text style={styles.label}>Vade Tarihi</Text>
@@ -213,15 +302,43 @@ export default function ExpenseScreen() {
                     <Text style={styles.buttonText}>Gider Kaydet</Text>
                 )}
             </TouchableOpacity>
-        </View>
+
+            {/* This month's expense history */}
+            <View style={styles.historyHeader}>
+                <Text style={styles.historyTitle}>Bu Ayki Giderler</Text>
+                {listLoading && <ActivityIndicator size="small" color="#D32F2F" />}
+            </View>
+
+            {records.length === 0 ? (
+                <Text style={styles.emptyText}>Bu ay gider kaydı yok.</Text>
+            ) : (
+                records.map(item => (
+                    <View key={item.id} style={styles.recordCard}>
+                        <View style={styles.recordInfo}>
+                            <Text style={styles.recordAmount}>{formatTransactionAmount(item)}</Text>
+                            <Text style={styles.recordMeta}>
+                                {new Date(item.date).toLocaleDateString('tr-TR')}
+                                {item.note ? ` · ${item.note}` : ''}
+                            </Text>
+                        </View>
+                        <TouchableOpacity style={styles.deleteButton} onPress={() => handleDelete(item)}>
+                            <Text style={styles.deleteButtonText}>Sil</Text>
+                        </TouchableOpacity>
+                    </View>
+                ))
+            )}
+        </ScrollView>
     );
 }
 
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        padding: 16,
         backgroundColor: '#fff',
+    },
+    content: {
+        padding: 16,
+        paddingBottom: 40,
     },
     title: {
         fontSize: 22,
@@ -273,5 +390,58 @@ const styles = StyleSheet.create({
     dateButtonText: {
         fontSize: 14,
         color: '#333',
+    },
+    historyHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 32,
+        marginBottom: 12,
+    },
+    historyTitle: {
+        fontSize: 18,
+        fontWeight: '600',
+        color: '#333',
+    },
+    emptyText: {
+        color: '#999',
+        fontStyle: 'italic',
+        marginTop: 4,
+    },
+    recordCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#f9fafb',
+        borderRadius: 10,
+        padding: 14,
+        marginBottom: 10,
+        borderLeftWidth: 4,
+        borderLeftColor: '#D32F2F',
+    },
+    recordInfo: {
+        flex: 1,
+        marginRight: 12,
+    },
+    recordAmount: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#333',
+    },
+    recordMeta: {
+        fontSize: 12,
+        color: '#888',
+        marginTop: 2,
+    },
+    deleteButton: {
+        backgroundColor: '#fee2e2',
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 8,
+    },
+    deleteButtonText: {
+        color: '#D32F2F',
+        fontSize: 13,
+        fontWeight: '600',
     },
 });

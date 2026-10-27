@@ -52,6 +52,12 @@ export default function DebtsScreen() {
     const [showDuePicker, setShowDuePicker] = useState(false);
     const [showReminderPicker, setShowReminderPicker] = useState(false);
 
+    // Partial Payment State
+    const [paymentModalVisible, setPaymentModalVisible] = useState(false);
+    const [selectedDebt, setSelectedDebt] = useState<Debt | null>(null);
+    const [paymentAmount, setPaymentAmount] = useState('');
+    const [payingLoading, setPayingLoading] = useState(false);
+
 
     const fetchDebts = async () => {
         try {
@@ -168,6 +174,39 @@ export default function DebtsScreen() {
         );
     };
 
+    const openPaymentModal = (debt: Debt) => {
+        setSelectedDebt(debt);
+        setPaymentAmount('');
+        setPaymentModalVisible(true);
+    };
+
+    const handlePartialPayment = async () => {
+        if (!selectedDebt) return;
+
+        const value = Number(paymentAmount);
+        if (!paymentAmount || isNaN(value) || value <= 0) {
+            Alert.alert('Hata', 'Geçerli bir tutar giriniz.');
+            return;
+        }
+        if (value > selectedDebt.remaining_amount) {
+            Alert.alert('Hata', 'Ödeme tutarı kalan borçtan büyük olamaz.');
+            return;
+        }
+
+        try {
+            setPayingLoading(true);
+            await DebtsService.addPayment(selectedDebt.id, value);
+            setPaymentModalVisible(false);
+            setSelectedDebt(null);
+            setPaymentAmount('');
+            fetchDebts();
+        } catch (e: any) {
+            Alert.alert('Hata', e?.message || 'Ödeme kaydedilemedi');
+        } finally {
+            setPayingLoading(false);
+        }
+    };
+
     const resetForm = () => {
         setContactName('');
         setAmount('');
@@ -181,37 +220,51 @@ export default function DebtsScreen() {
     // Filter displayed debts based on active tab
     const displayedDebts = debts.filter(d => d.type === activeTab);
 
-    const renderItem = ({ item }: { item: Debt }) => {
-        const isGold = item.currency_code === 'GOLD';
-        let displayAmount = '';
-
-        if (isGold) {
+    const formatDebtAmount = (value: number, item: Debt): string => {
+        if (item.currency_code === 'GOLD') {
             const typeLabel = item.gold_type ? GOLD_LABELS[item.gold_type] : 'Altın';
-            if (item.gold_type === 'gram') displayAmount = `${item.remaining_amount.toFixed(2)} Gr`;
-            else displayAmount = `${item.remaining_amount} Adet ${typeLabel}`;
-        } else {
-            displayAmount = `${item.remaining_amount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ${CURRENCY_SYMBOLS[item.currency_code]}`;
+            if (item.gold_type === 'gram') return `${value.toFixed(2)} Gr`;
+            return `${value} Adet ${typeLabel}`;
         }
+        return `${value.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ${CURRENCY_SYMBOLS[item.currency_code]}`;
+    };
+
+    const renderItem = ({ item }: { item: Debt }) => {
+        const isPartiallyPaid = item.remaining_amount < item.amount;
 
         return (
             <View style={[styles.card, activeTab === 'OWE' ? styles.cardOwe : styles.cardReceivable]}>
                 <View style={styles.cardHeader}>
                     <Text style={styles.contactName}>{item.contact_name}</Text>
-                    <Text style={styles.amountText}>{displayAmount}</Text>
+                    <Text style={styles.amountText}>{formatDebtAmount(item.remaining_amount, item)}</Text>
                 </View>
+
+                {isPartiallyPaid && (
+                    <Text style={styles.paidInfo}>
+                        Toplam: {formatDebtAmount(item.amount, item)} (kalan tutar gösteriliyor)
+                    </Text>
+                )}
 
                 {item.note && <Text style={styles.note}>{item.note}</Text>}
 
                 <View style={styles.cardFooter}>
                     <Text style={styles.date}>{new Date(item.created_at).toLocaleDateString('tr-TR')}</Text>
-                    <TouchableOpacity
-                        style={styles.settleButton}
-                        onPress={() => handleSettle(item.id, item.contact_name)}
-                    >
-                        <Text style={styles.settleButtonText}>
-                            {activeTab === 'OWE' ? 'Ödendi İşaretle' : 'Tahsil Et'}
-                        </Text>
-                    </TouchableOpacity>
+                    <View style={styles.footerButtons}>
+                        <TouchableOpacity
+                            style={styles.payButton}
+                            onPress={() => openPaymentModal(item)}
+                        >
+                            <Text style={styles.payButtonText}>Kısmi Öde</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={styles.settleButton}
+                            onPress={() => handleSettle(item.id, item.contact_name)}
+                        >
+                            <Text style={styles.settleButtonText}>
+                                {activeTab === 'OWE' ? 'Ödendi İşaretle' : 'Tahsil Et'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
                 </View>
             </View>
         );
@@ -360,6 +413,45 @@ export default function DebtsScreen() {
                     </View>
                 </View>
             </Modal>
+
+            {/* Partial Payment Modal */}
+            <Modal
+                animationType="fade"
+                transparent={true}
+                visible={paymentModalVisible}
+                onRequestClose={() => setPaymentModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+                        <Text style={styles.modalTitle}>Ödeme Ekle</Text>
+
+                        {selectedDebt && (
+                            <Text style={styles.paymentInfo}>
+                                {selectedDebt.contact_name} · Kalan: {formatDebtAmount(selectedDebt.remaining_amount, selectedDebt)}
+                            </Text>
+                        )}
+
+                        <Text style={styles.label}>Ödenen Tutar</Text>
+                        <TextInput
+                            style={styles.input}
+                            value={paymentAmount}
+                            onChangeText={setPaymentAmount}
+                            keyboardType="numeric"
+                            placeholder="0"
+                            autoFocus
+                        />
+
+                        <View style={styles.modalButtons}>
+                            <TouchableOpacity style={styles.cancelButton} onPress={() => setPaymentModalVisible(false)}>
+                                <Text style={styles.cancelButtonText}>İptal</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.saveButton} onPress={handlePartialPayment} disabled={payingLoading}>
+                                {payingLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveButtonText}>Öde</Text>}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 }
@@ -385,11 +477,16 @@ const styles = StyleSheet.create({
     cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
     contactName: { fontSize: 18, fontWeight: 'bold', color: '#333' },
     amountText: { fontSize: 18, fontWeight: 'bold', color: '#333' },
+    paidInfo: { fontSize: 12, color: '#888', marginBottom: 6 },
     note: { fontSize: 14, color: '#666', marginBottom: 8, fontStyle: 'italic' },
     cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
     date: { fontSize: 12, color: '#999' },
+    footerButtons: { flexDirection: 'row', gap: 8 },
+    payButton: { backgroundColor: '#e3f2fd', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+    payButtonText: { fontSize: 12, fontWeight: '600', color: '#1976D2' },
     settleButton: { backgroundColor: '#eee', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
     settleButtonText: { fontSize: 12, fontWeight: '600', color: '#555' },
+    paymentInfo: { fontSize: 14, color: '#555', textAlign: 'center', marginBottom: 12 },
 
     emptyState: { alignItems: 'center', marginTop: 50 },
     emptyText: { color: '#999', fontSize: 16 },

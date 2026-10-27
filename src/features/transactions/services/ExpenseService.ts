@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { getDB } from '../../../core/database/db';
 import { CreateIncomeDTO, IncomeSummary, Transaction } from '../types';
+import { NotificationService } from '../../../core/services/NotificationService';
 
 // Reusing types from Income (CreateIncomeDTO) for simplicity since fields are identical
 // Ideally we would export a specialized CreateExpenseDTO
@@ -95,6 +96,29 @@ export const ExpenseService = {
       GROUP BY currency_code, gold_type
       `,
             [datePattern]
+        );
+    },
+
+    /**
+     * Soft-deletes an expense record and cancels its reminder notification
+     * if one was scheduled. Existing queries filter on `deleted_at IS NULL`.
+     */
+    deleteExpense: async (id: string): Promise<void> => {
+        const db = getDB();
+
+        // Cancel any pending reminder before removing the record
+        const record = await db.getFirstAsync<{ notification_id: string | null }>(
+            `SELECT notification_id FROM ${TABLE_NAME} WHERE id = ?`,
+            [id]
+        );
+
+        if (record?.notification_id) {
+            await NotificationService.cancelNotification(record.notification_id);
+        }
+
+        await db.runAsync(
+            `UPDATE ${TABLE_NAME} SET deleted_at = datetime('now') WHERE id = ?`,
+            [id]
         );
     },
 };

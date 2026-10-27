@@ -153,7 +153,6 @@ export const clearAllData = async () => {
     await db.execAsync(`
             DELETE FROM transactions;
             DELETE FROM debts;
-            DELETE FROM reminders;
             DELETE FROM categories;
             -- We keep currencies mostly static, but could delete if we wanted a full hard reset.
             -- Deleting categories triggers needing a re-seed.

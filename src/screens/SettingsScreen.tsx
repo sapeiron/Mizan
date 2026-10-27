@@ -33,7 +33,7 @@ export default function SettingsScreen() {
                                         // Navigate to Dashboard to refresh state
                                         navigation.reset({
                                             index: 0,
-                                            routes: [{ name: 'Genel Bakış' }],
+                                            routes: [{ name: 'Dashboard' }],
                                         });
                                     }
                                 }
@@ -155,7 +155,7 @@ export default function SettingsScreen() {
                                                         onPress: () => {
                                                             navigation.reset({
                                                                 index: 0,
-                                                                routes: [{ name: 'Genel Bakış' }],
+                                                                routes: [{ name: 'Dashboard' }],
                                                             });
                                                         }
                                                     }

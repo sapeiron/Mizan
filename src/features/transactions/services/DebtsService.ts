@@ -88,6 +88,63 @@ export const DebtsService = {
     },
 
     /**
+     * Records a (partial) payment against a debt, reducing remaining_amount.
+     * If the remaining amount reaches zero, the debt is fully settled and any
+     * pending reminder notification is cancelled.
+     */
+    addPayment: async (id: string, amount: number): Promise<void> => {
+        const db = getDB();
+
+        if (amount <= 0) {
+            throw new Error('Ödeme tutarı sıfırdan büyük olmalıdır.');
+        }
+
+        const debt = await db.getFirstAsync<{ remaining_amount: number; notification_id: string | null }>(
+            `SELECT remaining_amount, notification_id FROM ${TABLE_NAME} WHERE id = ?`,
+            [id]
+        );
+
+        if (!debt) {
+            throw new Error('Kayıt bulunamadı.');
+        }
+
+        if (amount > debt.remaining_amount) {
+            throw new Error('Ödeme tutarı kalan borçtan büyük olamaz.');
+        }
+
+        const newRemaining = Math.max(0, debt.remaining_amount - amount);
+        const now = new Date().toISOString();
+
+        if (newRemaining <= 0) {
+            // Fully paid: cancel reminder and mark settled
+            if (debt.notification_id) {
+                await NotificationService.cancelNotification(debt.notification_id);
+            }
+            await db.runAsync(
+                `
+                UPDATE ${TABLE_NAME}
+                SET remaining_amount = 0,
+                    is_settled = 1,
+                    settled_at = ?,
+                    updated_at = ?
+                WHERE id = ?
+                `,
+                [now, now, id]
+            );
+        } else {
+            await db.runAsync(
+                `
+                UPDATE ${TABLE_NAME}
+                SET remaining_amount = ?,
+                    updated_at = ?
+                WHERE id = ?
+                `,
+                [newRemaining, now, id]
+            );
+        }
+    },
+
+    /**
      * Fetches the total amount for a specific debt type (e.g. Total I Owe).
      * Could be used for dashboard summaries later.
      */

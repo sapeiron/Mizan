@@ -91,4 +91,17 @@ export const IncomeService = {
       [datePattern]
     );
   },
+
+  /**
+   * Soft-deletes an income record by setting deleted_at.
+   * Existing queries filter on `deleted_at IS NULL`, so the record
+   * immediately disappears from lists and summaries.
+   */
+  deleteIncome: async (id: string): Promise<void> => {
+    const db = getDB();
+    await db.runAsync(
+      `UPDATE ${TABLE_NAME} SET deleted_at = datetime('now') WHERE id = ?`,
+      [id]
+    );
+  },
 };

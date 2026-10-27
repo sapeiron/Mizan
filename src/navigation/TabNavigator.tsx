@@ -6,6 +6,7 @@ import { useTheme } from '../core/theme/ThemeContext';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import DebtsScreen from '../screens/DebtsScreen';
 import TransactionsScreen from '../screens/TransactionsScreen';
+import AssetsScreen from '../screens/AssetsScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 
 const Tab = createBottomTabNavigator();
@@ -48,6 +49,16 @@ export const TabNavigator = () => {
                     title: 'İşlemler',
                     tabBarIcon: ({ color, size }) => (
                         <Ionicons name="swap-vertical" size={size} color={color} />
+                    ),
+                }}
+            />
+            <Tab.Screen
+                name="Assets"
+                component={AssetsScreen}
+                options={{
+                    title: 'Varlıklar',
+                    tabBarIcon: ({ color, size }) => (
+                        <Ionicons name="wallet" size={size} color={color} />
                     ),
                 }}
             />

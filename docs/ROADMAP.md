@@ -39,12 +39,18 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 
 ## Ara adım — Navigasyon (K5) ✅ kısmen (2026-10-27)
 - [x] Gelir + Gider -> tek "İşlemler" sekmesi (`TransactionsScreen` + `TransactionForm` modalı); eski Income/Expense ekranları silindi
-- [ ] "Varlıklar" sekmesi (Faz 4 ile)
+- [x] "Varlıklar" sekmesi (Faz 4a ile)
 
 ## Faz 4 — Hesaplar
-- [ ] `accounts` tablosu (ad, tür: banka/nakit/kredi kartı, para birimi, açılış bakiyesi; kartta limit, hesap kesim ve son ödeme günü)
-- [ ] `transactions.account_id` (nullable, migration ile) ve hesaplar arası transfer
-- [ ] Hesaplar ekranı + bakiye hesaplama (FEAT-01)
+### 4a ✅ kod tamam (2026-10-27), cihaz testi bekliyor
+- [x] Migration v4: `accounts`, `transfers`, `transactions.account_id` (+ index)
+- [x] `AccountService` (hesaplanan bakiye, bakiye düzeltme, arşiv), `AccountForm`, `AssetsScreen`, Varlıklar sekmesi
+- [x] Yedek dışa/içe aktarma ve "Tüm verileri sil" yeni tabloları kapsıyor (eski yedekler hesapsız içe aktarılır)
+### 4b
+- [ ] İşlem formunda hesap seçimi (hesap seçilince para birimi hesabınki olur; altın işlemleri hesapsız)
+- [ ] Hesaplar arası transfer (farklı para biriminde iki tutar)
+- [ ] Hesap detayı: hareketler (işlemler + transferler)
+- [ ] Borç ödemesinde hesap seçimi (FEAT-01 tamamlanır)
 
 ## Faz 5 — Yatırımlar (kapsam kesinleşti, bkz. Kararlar K2, K3)
 - [ ] Varlık türleri: **altın** (gram, çeyrek, yarım, tam), **gümüş** (gram), **döviz** (USD, EUR; liste genişletilebilir). Hisse/fon/kripto/mevduat kapsam dışı.

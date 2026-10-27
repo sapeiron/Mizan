@@ -58,18 +58,20 @@ const rescheduleReminders = async () => {
 
 export const BackupService = {
     /**
-     * Exports all core data (Transactions, Debts, Categories) to a JSON file
-     * and prompts the user to share/save it.
+     * Exports all core data (Transactions, Debts, Categories, Accounts,
+     * Transfers) to a JSON file and prompts the user to share/save it.
      */
     exportData: async (): Promise<void> => {
         try {
             const db = getDB();
 
             // 1. Fetch all data concurrently
-            const [transactions, categories, debts] = await Promise.all([
+            const [transactions, categories, debts, accounts, transfers] = await Promise.all([
                 db.getAllAsync('SELECT * FROM transactions'),
                 db.getAllAsync('SELECT * FROM categories'),
-                db.getAllAsync('SELECT * FROM debts')
+                db.getAllAsync('SELECT * FROM debts'),
+                db.getAllAsync('SELECT * FROM accounts'),
+                db.getAllAsync('SELECT * FROM transfers')
             ]);
 
             // 2. Prepare JSON structure
@@ -83,7 +85,9 @@ export const BackupService = {
                 data: {
                     transactions,
                     categories,
-                    debts
+                    debts,
+                    accounts,
+                    transfers
                 }
             };
 
@@ -145,6 +149,10 @@ export const BackupService = {
                 throw new Error('Geçersiz yedek dosyası formatı.');
             }
 
+            // Backups made before accounts existed have no such arrays
+            const accounts: any[] = Array.isArray(backupData.data.accounts) ? backupData.data.accounts : [];
+            const transfers: any[] = Array.isArray(backupData.data.transfers) ? backupData.data.transfers : [];
+
             // 4. Import to DB
             // We use clearAllData which deletes everything and reseeds defaults.
             // But here we want to REPLACE with backup data.
@@ -161,7 +169,25 @@ export const BackupService = {
                     DELETE FROM transactions;
                     DELETE FROM debts;
                     DELETE FROM categories;
+                    DELETE FROM transfers;
+                    DELETE FROM accounts;
                 `);
+
+                // Insert Accounts (before transfers, which reference them)
+                for (const a of accounts) {
+                    await db.runAsync(
+                        `INSERT INTO accounts (id, name, type, currency_code, opening_balance, credit_limit, statement_day, due_day, is_archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [a.id, a.name, a.type, a.currency_code, a.opening_balance, a.credit_limit ?? null, a.statement_day ?? null, a.due_day ?? null, a.is_archived ?? 0, a.created_at, a.updated_at]
+                    );
+                }
+
+                // Insert Transfers
+                for (const tr of transfers) {
+                    await db.runAsync(
+                        `INSERT INTO transfers (id, from_account_id, to_account_id, amount, to_amount, date, note, created_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [tr.id, tr.from_account_id, tr.to_account_id, tr.amount, tr.to_amount, tr.date, tr.note ?? null, tr.created_at, tr.deleted_at ?? null]
+                    );
+                }
 
                 // Insert Categories
                 for (const cat of backupData.data.categories) {
@@ -174,8 +200,8 @@ export const BackupService = {
                 // Insert Transactions
                 for (const t of backupData.data.transactions) {
                     await db.runAsync(
-                        `INSERT INTO transactions (id, amount, currency_code, gold_type, category_id, note, date, type, due_date, reminder_date, notification_id, debt_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [t.id, t.amount, t.currency_code, t.gold_type, t.category_id, t.note, t.date, t.type, t.due_date ?? null, t.reminder_date ?? null, t.notification_id ?? null, t.debt_id ?? null, t.created_at, t.updated_at, t.deleted_at]
+                        `INSERT INTO transactions (id, amount, currency_code, gold_type, category_id, note, date, type, due_date, reminder_date, notification_id, debt_id, account_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [t.id, t.amount, t.currency_code, t.gold_type, t.category_id, t.note, t.date, t.type, t.due_date ?? null, t.reminder_date ?? null, t.notification_id ?? null, t.debt_id ?? null, t.account_id ?? null, t.created_at, t.updated_at, t.deleted_at]
                     );
                 }
 

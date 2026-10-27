@@ -107,6 +107,46 @@ const MIGRATIONS: Migration[] = [
             VALUES ('cat_debt_collection', 'Alacak Tahsilatı', 'INCOME', 'wallet', '#0D9488');
         `);
     },
+
+    // v4 — Accounts (bank, cash, credit card) and transfers between them.
+    // Balances are derived, never stored: opening_balance + income − expense
+    // + transfers in − transfers out. A credit card's debt is a negative balance.
+    // Accounts are archived, not deleted, so transactions keep a valid account_id.
+    async (db) => {
+        await db.execAsync(`
+            CREATE TABLE IF NOT EXISTS accounts (
+                id TEXT PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL CHECK (type IN ('BANK', 'CASH', 'CREDIT_CARD')),
+                currency_code TEXT NOT NULL CHECK (currency_code IN ('TRY', 'USD', 'EUR')),
+                opening_balance REAL NOT NULL DEFAULT 0,
+                credit_limit REAL,
+                statement_day INTEGER CHECK (statement_day BETWEEN 1 AND 31 OR statement_day IS NULL),
+                due_day INTEGER CHECK (due_day BETWEEN 1 AND 31 OR due_day IS NULL),
+                is_archived INTEGER DEFAULT 0,
+                created_at TEXT DEFAULT (datetime('now')),
+                updated_at TEXT DEFAULT (datetime('now'))
+            );
+
+            -- amount leaves from_account in its currency; to_amount arrives in
+            -- to_account's currency (equal when both currencies match)
+            CREATE TABLE IF NOT EXISTS transfers (
+                id TEXT PRIMARY KEY NOT NULL,
+                from_account_id TEXT NOT NULL,
+                to_account_id TEXT NOT NULL,
+                amount REAL NOT NULL,
+                to_amount REAL NOT NULL,
+                date TEXT NOT NULL,
+                note TEXT,
+                created_at TEXT DEFAULT (datetime('now')),
+                deleted_at TEXT,
+                FOREIGN KEY (from_account_id) REFERENCES accounts (id),
+                FOREIGN KEY (to_account_id) REFERENCES accounts (id)
+            );
+        `);
+        await addColumnIfMissing(db, 'transactions', 'account_id', 'TEXT');
+        await db.execAsync('CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions (account_id);');
+    },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

@@ -2,6 +2,17 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Faz 4a: Hesaplar ve Varlıklar sekmesi
+
+- **Ne:**
+  - Migration **v4**: `accounts` (TRY/USD/EUR; CHECK'li), `transfers` (FK'li, `amount`/`to_amount`), `transactions.account_id` + index.
+  - `features/accounts/services/AccountService.ts`: bakiye SQL'de hesaplanır (saklanmaz), `roundAmount`; `updateAccount` "güncel bakiye" alır ve `opening_balance`'ı farkla kaydırır; `archiveAccount`.
+  - `features/accounts/components/AccountForm.tsx`: ad, tür (Banka/Nakit/Kredi Kartı), para birimi (yalnız yeni hesapta), güncel bakiye (0 ve eksi kabul) / kartta güncel borç, limit, kesim ve son ödeme günü, arşivle.
+  - `screens/AssetsScreen.tsx` + TabNavigator "Varlıklar" (wallet ikonu): para birimi başına net, hesap kartları, yatırımlar yer tutucusu.
+  - `BackupService` ve `clearAllData` yeni tabloları kapsıyor; eski yedeklerde `accounts`/`transfers` yoksa boş kabul.
+- **Doğrulama:** `tsc` temiz; Node (gerçek `BALANCE_SQL` kaynak dosyadan okunarak): v4, banka 200 / nakit 100 / kart −1300 (silinmiş işlem hariç), transfer FK ve GOLD hesap reddi. Cihaz: `Database migrated to v4`.
+- **Sorun:** Metro yeni `src/features/accounts/` klasörünü görmedi (`UnableToResolveError`); `touch` yetmedi -> Metro yeniden başlatılmalı (`npx expo start -c`). PROJECT.md'ye not eklendi.
+
 ## 2026-10-27 — Yuvarlama (K6) ve İşlemler sekmesi (K5)
 
 - **K6 / TD-03:** `roundAmount` (para 2, gram altın 3 hane). `DebtsService.updateDebt` (ödenen/kalan), `addPayment` (yeni kalan), `revertPayment` (SQL `ROUND(..., CASE ...)`). Node testi: `0.3−0.1`, `100.1−0.1`, gram/çeyrek, SQL geri alma.

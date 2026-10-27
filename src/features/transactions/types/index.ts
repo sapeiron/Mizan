@@ -16,6 +16,8 @@ export interface Transaction {
     notification_id?: string | null;
     // Set when the record was created by a debt payment/collection
     debt_id?: string | null;
+    // Account the money moved in/out of (optional)
+    account_id?: string | null;
     created_at: string;
     updated_at: string;
     deleted_at: string | null;
@@ -70,6 +72,35 @@ export interface ExpenseSummary {
     currency_code: CurrencyCode;
     gold_type: GoldType | null;
     total_amount: number;
+}
+
+export type AccountType = 'BANK' | 'CASH' | 'CREDIT_CARD';
+export type AccountCurrency = Exclude<CurrencyCode, 'GOLD'>;
+
+export interface Account {
+    id: string;
+    name: string;
+    type: AccountType;
+    currency_code: AccountCurrency;
+    opening_balance: number;
+    credit_limit: number | null;
+    statement_day: number | null;
+    due_day: number | null;
+    is_archived: number;
+    created_at: string;
+    updated_at: string;
+    /** Derived: opening_balance + income − expense ± transfers. Negative = card debt. */
+    balance: number;
+}
+
+export interface CreateAccountDTO {
+    name: string;
+    type: AccountType;
+    currency_code: AccountCurrency;
+    opening_balance: number;
+    credit_limit?: number | null;
+    statement_day?: number | null;
+    due_day?: number | null;
 }
 
 export type DebtType = 'OWE' | 'RECEIVABLE';

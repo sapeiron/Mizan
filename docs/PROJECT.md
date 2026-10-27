@@ -28,6 +28,8 @@ Sahibinin kendi bütçesini yönettiği kişisel mobil uygulama. Hedef görünü
 
 Native değişiklik akışı (`app.json`, native paket ekle/çıkar): `npx expo prebuild -p android --no-install` (mevcut `android/`'ı günceller) -> Metro'yu durdur -> `npx expo run:android`. `android/` gitignore'da; elle düzenleme yapma, her şey `app.json`/config plugin üzerinden.
 
+Metro çalışırken **yeni klasör** eklenirse (ör. `src/features/accounts/`) Windows'ta izleyici görmeyebilir -> `UnableToResolveError`. Çözüm: Metro'yu durdur, `npx expo start -c`, uygulamada `r` (native rebuild gerekmez; `adb reverse tcp:8081` açık kalır). Mümkünse yeni dosyaları mevcut klasörlere koy ya da kullanıcıya önceden haber ver.
+
 Paket kaldırmadan önce: yalnızca `src/` import'larına değil, diğer paketlerin `peerDependencies`'ine de bak (`grep -l "<paket>" node_modules/*/package.json`).
 
 Çalıştırma: `npx expo run:android` (native build, fiziksel cihaz: Samsung Galaxy S23 `SM_S911B`, USB). `adb` PATH'te değil: `$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe`. Git: çalışma dalı `dev`, kararlı dal `main`. `android/` ve `ios/` gitignore'da (prebuild ile üretilir). Paket adı: `com.shambaiia.Mizan`. EAS projectId `app.json`'da.
@@ -52,6 +54,9 @@ src/
     AppDialog.tsx             AppDialogHost + AppAlert.alert (Alert.alert yerine, temalı)
     CategoryPicker.tsx        Kategori ikon ızgarası (4'lü)
     MonthSelector.tsx         Önceki/sonraki ay (gelecek kapalı, hep ayın 1'i); Dashboard, Gelir, Gider
+  features/accounts/
+    services/AccountService.ts      getAccounts/getAccount (bakiye hesaplı), add, update (bakiye düzeltme), archive
+    components/AccountForm.tsx      Tam ekran hesap ekle/düzenle/arşivle modalı
   features/transactions/
     components/TransactionForm.tsx  Tam ekran gelir/gider ekle-düzenle modalı (vade/hatırlatma yalnız giderde)
     services/TransactionService.ts  getMonthlyTransactions (gelir+gider, kategori join)
@@ -63,9 +68,10 @@ src/
     services/DebtsService.ts  add / update (ödenen korunur) / delete (kalıcı) / getActive / settle + addPayment (gelir/gider kaydı oluşturur) / revertPayment / getDebtSummary (kullanılmıyor)
   navigation/
     RootNavigator.tsx         Stack: "Root" -> TabNavigator
-    TabNavigator.tsx          Dashboard, Transactions, Debts, Settings (Faz 4'te Assets eklenecek, K5)
+    TabNavigator.tsx          Dashboard, Transactions, Assets, Debts, Settings (K5)
   screens/
     DashboardScreen.tsx       MonthSelector; ay neti (TL) + gelir/gider + harcama oranı; kategori dağılımı (TL, ilk 5 + Diğer); borç durumu; döviz/altın netleri. Grafik kütüphanesi şu an kullanılmıyor (paket peer-dep nedeniyle duruyor)
+    AssetsScreen.tsx          "Varlıklar": para birimi başına net (varlık − kart borcu), hesap listesi (kartta limit/kullanılabilir/kesim/son ödeme), yatırımlar yer tutucu, FAB
     TransactionsScreen.tsx    "İşlemler" sekmesi: MonthSelector, ay TL toplamları, Tümü/Gelir/Gider filtresi, birleşik liste, FAB, silme (debt_id -> revertPayment)
     DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekle/düzenle/sil modalı (editingDebt), kısmi ödeme modalı
     SettingsScreen.tsx        Tema seçimi, yedek dışa/içe aktar, tüm veriyi sil (temasız)
@@ -79,10 +85,14 @@ Para tutarları `REAL`. Tarihler `TEXT`. ID'ler `TEXT` (UUID, `expo-crypto`). `P
 - **categories**: `id` PK, `name`, `type` (INCOME|EXPENSE), `icon`, `color`, `is_archived`, zaman damgaları
   - Seed: 14 varsayılan (bkz. `DEFAULT_CATEGORIES`); UI: `CategoryPicker` ile zorunlu seçim
 - **transactions**: `id`, `amount`, `currency_code` FK, `gold_type` (gram|ceyrek|yarim|tam|NULL), `category_id` FK, `note`, `date` (YYYY-MM-DD), `type` (INCOME|EXPENSE), `due_date`, `reminder_date`, `notification_id`, `debt_id` (v3, FK'sız), `created_at`, `updated_at`, `deleted_at` (soft delete)
+- **accounts** (v4): `id`, `name`, `type` (BANK|CASH|CREDIT_CARD), `currency_code` (TRY|USD|EUR; altın hesap değil, yatırım), `opening_balance`, `credit_limit`, `statement_day`, `due_day` (1–31, yalnız kart), `is_archived`, zaman damgaları
+- **transfers** (v4): `id`, `from_account_id` FK, `to_account_id` FK, `amount` (kaynak para birimi), `to_amount` (hedef para birimi; aynıysa eşit), `date`, `note`, `created_at`, `deleted_at`. UI henüz yok (Faz 4b)
 - **debts**: `id`, `contact_name`, `amount`, `remaining_amount`, `currency_code` FK, `gold_type`, `type` (OWE|RECEIVABLE), `due_date`, `reminder_date`, `notification_id`, `note`, `is_settled`, `settled_at`, zaman damgaları
   - Ayrı ödeme tablosu yok; ödemeler `transactions` içinde `debt_id` ile tutulur (v3'ten itibaren).
 
-**Şema sürümü: v3** (`PRAGMA user_version`). v1 taban şema; v2 kategori ikon düzeltmesi; v3 `transactions.debt_id` + `cat_debt_collection`.
+**Şema sürümü: v4** (`PRAGMA user_version`). v1 taban şema; v2 kategori ikon düzeltmesi; v3 `transactions.debt_id` + `cat_debt_collection`; v4 `accounts`, `transfers`, `transactions.account_id`.
+
+Hesap bakiyesi **saklanmaz**, hesaplanır (`AccountService` `BALANCE_SQL`): `opening_balance + Σgelir − Σgider + Σtransfer giriş(to_amount) − Σtransfer çıkış(amount)`, silinmişler hariç. Kredi kartı borcu = negatif bakiye (UI pozitif "borç" gösterir). Bakiye düzeltme = `opening_balance`'ı farkla kaydırma. Hesaplar silinmez, arşivlenir.
 
 Borç nakit akışı: `DebtsService.addPayment`/`settleDebt` ödenen tutar kadar işlem ekler (OWE -> EXPENSE `cat_debt`, RECEIVABLE -> INCOME `cat_debt_collection`, not: "<kişi> · borç ödemesi/alacak tahsilatı", `debt_id`). `debt_id`'li işlem Gelir/Gider ekranında düzenlenmez; silmek = `revertPayment` (işlem soft-delete + borç `remaining_amount` geri, yeniden açılır).
 

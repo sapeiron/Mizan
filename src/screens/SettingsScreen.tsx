@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { AppAlert } from '../components/AppDialog';
 import { clearAllData } from '../core/database/db';
 import { BackupService } from '../core/services/BackupService';
 import { useNavigation } from '@react-navigation/native';
@@ -11,7 +12,7 @@ export default function SettingsScreen() {
     const { themeMode, setThemeMode } = useTheme();
 
     const handleReset = () => {
-        Alert.alert(
+        AppAlert.alert(
             'Tüm veriler silinecek',
             'Bu işlem geri alınamaz. İşlemler, borçlar ve kategoriler dahil her şey silinecek. Emin misiniz?',
             [
@@ -26,7 +27,7 @@ export default function SettingsScreen() {
                         try {
                             setLoading(true);
                             await clearAllData();
-                            Alert.alert('Başarılı', 'Tüm veriler başarıyla silindi.', [
+                            AppAlert.alert('Başarılı', 'Tüm veriler başarıyla silindi.', [
                                 {
                                     text: 'Tamam',
                                     onPress: () => {
@@ -37,16 +38,17 @@ export default function SettingsScreen() {
                                         });
                                     }
                                 }
-                            ]);
+                            ], 'success');
                         } catch (error) {
-                            Alert.alert('Hata', 'Veriler silinirken bir hata oluştu.');
+                            AppAlert.alert('Hata', 'Veriler silinirken bir hata oluştu.', undefined, 'error');
                             console.error(error);
                         } finally {
                             setLoading(false);
                         }
                     }
                 }
-            ]
+            ],
+            'warning'
         );
     };
 
@@ -125,7 +127,7 @@ export default function SettingsScreen() {
                                 setLoading(true);
                                 await BackupService.exportData();
                             } catch (error) {
-                                Alert.alert('Hata', 'Dışa aktarma başarısız oldu.');
+                                AppAlert.alert('Hata', 'Dışa aktarma başarısız oldu.', undefined, 'error');
                             } finally {
                                 setLoading(false);
                             }
@@ -138,7 +140,7 @@ export default function SettingsScreen() {
                     <TouchableOpacity
                         style={[styles.exportButton, { marginTop: 12, backgroundColor: '#4CAF50' }]}
                         onPress={() => {
-                            Alert.alert(
+                            AppAlert.alert(
                                 'Veriler Değiştirilecek',
                                 'Mevcut tüm veriler silinip yedekten geri yüklenecek. Devam edilsin mi?',
                                 [
@@ -149,7 +151,7 @@ export default function SettingsScreen() {
                                             try {
                                                 setLoading(true);
                                                 await BackupService.importData();
-                                                Alert.alert('Başarılı', 'Veriler başarıyla geri yüklendi.', [
+                                                AppAlert.alert('Başarılı', 'Veriler başarıyla geri yüklendi.', [
                                                     {
                                                         text: 'Tamam',
                                                         onPress: () => {
@@ -159,19 +161,20 @@ export default function SettingsScreen() {
                                                             });
                                                         }
                                                     }
-                                                ]);
+                                                ], 'success');
                                             } catch (error: any) {
                                                 if (error?.message) {
-                                                    Alert.alert('Hata', error.message);
+                                                    AppAlert.alert('Hata', error.message, undefined, 'error');
                                                 } else {
-                                                    Alert.alert('Hata', 'İçe aktarma başarısız oldu.');
+                                                    AppAlert.alert('Hata', 'İçe aktarma başarısız oldu.', undefined, 'error');
                                                 }
                                             } finally {
                                                 setLoading(false);
                                             }
                                         }
                                     }
-                                ]
+                                ],
+                                'warning'
                             );
                         }}
                         disabled={loading}

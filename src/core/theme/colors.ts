@@ -1,77 +1,86 @@
+// Palette source of truth: docs/DESIGN_SYSTEM.md
 export const lightColors = {
     // Backgrounds
-    background: '#F5F5F5',
+    background: '#F8FAFC',
     surface: '#FFFFFF',
     card: '#FFFFFF',
+    surfaceMuted: '#F1F5F9', // inputs, unselected chips, secondary buttons
 
     // Text
-    text: '#1A1A1A',
-    textSecondary: '#666666',
-    textTertiary: '#999999',
+    text: '#0F172A',
+    textSecondary: '#475569',
+    textTertiary: '#64748B',
 
     // Borders & Dividers
-    border: '#E0E0E0',
-    divider: '#EEEEEE',
+    border: '#E2E8F0',
+    divider: '#F1F5F9',
 
     // Finance Colors
-    income: '#4CAF50',
-    expense: '#F44336',
-    debt: '#FF5722',
-    receivable: '#2196F3',
+    income: '#047857',
+    expense: '#B91C1C',
+    owe: '#C2410C',
+    receivable: '#1D4ED8',
+    gold: '#A16207',
 
     // Accent Colors
-    primary: '#2196F3',
-    secondary: '#9C27B0',
-    accent: '#FF9800',
+    primary: '#1E40AF',
+    onPrimary: '#FFFFFF',
 
     // Status
-    success: '#4CAF50',
-    warning: '#FF9800',
-    error: '#F44336',
-    info: '#2196F3',
+    success: '#047857',
+    warning: '#B45309',
+    error: '#DC2626',
+    info: '#1D4ED8',
+
+    // Overlays
+    overlay: 'rgba(15, 23, 42, 0.55)',
 
     // Chart Colors
     chartBackground: '#FFFFFF',
-    chartGrid: '#E0E0E0',
-    chartLabel: '#666666',
+    chartGrid: '#E2E8F0',
+    chartLabel: '#475569',
 };
 
-export const darkColors = {
+export const darkColors: ThemeColors = {
     // Backgrounds
-    background: '#121212',
-    surface: '#1E1E1E',
-    card: '#2A2A2A',
+    background: '#0F172A',
+    surface: '#192134',
+    card: '#192134',
+    surfaceMuted: '#1E293B',
 
     // Text
-    text: '#FFFFFF',
-    textSecondary: '#B0B0B0',
-    textTertiary: '#808080',
+    text: '#F8FAFC',
+    textSecondary: '#94A3B8',
+    textTertiary: '#8B9BB0',
 
     // Borders & Dividers
-    border: '#3A3A3A',
-    divider: '#2A2A2A',
+    border: '#334155',
+    divider: '#1E293B',
 
-    // Finance Colors (slightly adjusted for dark mode)
-    income: '#66BB6A',
-    expense: '#EF5350',
-    debt: '#FF7043',
-    receivable: '#42A5F5',
+    // Finance Colors (lighter for contrast on dark backgrounds)
+    income: '#34D399',
+    expense: '#F87171',
+    owe: '#FB923C',
+    receivable: '#60A5FA',
+    gold: '#FBBF24',
 
     // Accent Colors
-    primary: '#42A5F5',
-    secondary: '#AB47BC',
-    accent: '#FFA726',
+    primary: '#2563EB',
+    onPrimary: '#FFFFFF',
 
     // Status
-    success: '#66BB6A',
-    warning: '#FFA726',
-    error: '#EF5350',
-    info: '#42A5F5',
+    success: '#34D399',
+    warning: '#FBBF24',
+    error: '#DC2626', // also used as button background with white text: keep ≥4.5:1
+    info: '#60A5FA',
+
+    // Overlays
+    overlay: 'rgba(0, 0, 0, 0.65)',
 
     // Chart Colors
-    chartBackground: '#1E1E1E',
-    chartGrid: '#3A3A3A',
-    chartLabel: '#B0B0B0',
+    chartBackground: '#192134',
+    chartGrid: '#334155',
+    chartLabel: '#94A3B8',
 };
 
 export type ThemeColors = typeof lightColors;

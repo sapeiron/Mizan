@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { initDatabase } from './src/core/database/db';
 import { NotificationService } from './src/core/services/NotificationService';
 import { ThemeProvider } from './src/core/theme/ThemeContext';
+import { AppDialogHost } from './src/components/AppDialog';
 
 export const navigationRef = createNavigationContainerRef<any>();
 
@@ -62,10 +63,12 @@ export default function App() {
 
   return (
     <ThemeProvider>
-      <NavigationContainer ref={navigationRef}>
-        <StatusBar style="auto" />
-        <RootNavigator />
-      </NavigationContainer>
+      <AppDialogHost>
+        <NavigationContainer ref={navigationRef}>
+          <StatusBar style="auto" />
+          <RootNavigator />
+        </NavigationContainer>
+      </AppDialogHost>
     </ThemeProvider>
   );
 }

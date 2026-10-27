@@ -40,7 +40,12 @@ src/
     services/NotificationService.ts  local bildirim kanal/izin/planlama/iptal
     theme/colors.ts           lightColors / darkColors (yalnızca Dashboard kullanıyor)
     theme/ThemeContext.tsx    light | dark | system
+  core/utils/format.ts        toLocalDateString, parseAmount
+  components/
+    SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)
+    AppDialog.tsx             AppDialogHost + AppAlert.alert (Alert.alert yerine, temalı)
   features/transactions/
+    options.ts                CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS
     types/index.ts            Transaction, Debt, DTO'lar, CurrencyCode, GoldType
     services/IncomeService.ts add / getMonthly / getMonthlySummary / delete (soft)
     services/ExpenseService.ts aynı + bildirim iptali
@@ -50,9 +55,9 @@ src/
     TabNavigator.tsx          Dashboard, Income, Expense, Debts, Settings
   screens/
     DashboardScreen.tsx       Ay seçici, TRY bar grafik, aylık net, gelir/gider özet kartları (temalı)
-    IncomeScreen.tsx          Form + bu ayın gelir listesi + silme (temasız, sabit renk)
-    ExpenseScreen.tsx         Form + vade/hatırlatma + bu ayın listesi + silme (temasız)
-    DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekleme modalı, kısmi ödeme modalı (temasız)
+    IncomeScreen.tsx          Form + bu ayın gelir listesi + silme (temalı)
+    ExpenseScreen.tsx         Form + vade/hatırlatma + bu ayın listesi + silme (temalı)
+    DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekleme modalı, kısmi ödeme modalı (temalı)
     SettingsScreen.tsx        Tema seçimi, yedek dışa/içe aktar, tüm veriyi sil (temasız)
 ```
 
@@ -78,4 +83,6 @@ Aylık sorgular `date LIKE 'YYYY-MM%'` ile yapılıyor. Para birimleri arası ç
 - Ekranlar veriyi `useFocusEffect` ile her odaklanmada yeniden yükler; global state yok.
 - Ekranlar arasında `CURRENCY_SYMBOLS`, `GOLD_LABELS`, tutar formatlama kopyalanmış (4 dosya, küçük farklarla).
 - Bildirime tıklayınca `data.screen` ile `navigationRef.navigate` çağrılır.
-- Kullanıcı mesajları `Alert.alert` ile.
+- Kullanıcı mesajları `AppAlert.alert` ile (native `Alert` kullanılmaz).
+- Temalı ekran deseni: `const { colors } = useTheme(); const styles = createStyles(colors);` + dosya sonunda `createStyles = (colors: ThemeColors) => StyleSheet.create(...)`.
+- Cihaz doğrulaması: `adb exec-out screencap -p > scratchpad/x.png` ile ekran görüntüsü alınıp okunabilir; telefon kullanıcının elindeyse uygulamayı uzaktan sürmeden önce sor.

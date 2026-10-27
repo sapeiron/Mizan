@@ -2,6 +2,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '../core/theme/ThemeContext';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import IncomeScreen from '../screens/IncomeScreen';
 import ExpenseScreen from '../screens/ExpenseScreen';
@@ -12,13 +13,19 @@ const Tab = createBottomTabNavigator();
 
 export const TabNavigator = () => {
     const insets = useSafeAreaInsets();
+    const { colors } = useTheme();
 
     return (
         <Tab.Navigator
             screenOptions={{
-                tabBarActiveTintColor: '#2196F3',
-                tabBarInactiveTintColor: '#9CA3AF',
+                headerStyle: { backgroundColor: colors.surface },
+                headerTintColor: colors.text,
+                headerShadowVisible: false,
+                tabBarActiveTintColor: colors.primary,
+                tabBarInactiveTintColor: colors.textTertiary,
                 tabBarStyle: {
+                    backgroundColor: colors.surface,
+                    borderTopColor: colors.border,
                     paddingBottom: insets.bottom + 5,
                     paddingTop: 5,
                     height: 60 + insets.bottom,

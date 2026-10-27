@@ -2,6 +2,18 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Faz 2 (öne çekildi) / Adım 2: Seçim çipleri, temalı diyaloglar
+
+- **Neden:** Kullanıcı bildirdi: seçilen para birimi görünmüyor (BUG-13); pop-up'lar daha güzel olsun. `adb` ekran görüntüsüyle doğrulandı: telefon koyu modda (`ui_night_mode=2`), Picker metni beyaz-üstüne-beyaz.
+- **Ne:**
+  - `colors.ts` DESIGN_SYSTEM paletine geçti (+ `surfaceMuted`, `onPrimary`, `owe`, `gold`, `overlay`).
+  - Yeni `components/SegmentedControl.tsx`, `components/AppDialog.tsx`, `features/transactions/options.ts`.
+  - Income, Expense, Debts: Picker -> SegmentedControl, tüm renkler token, TextInput yazı/placeholder rengi. Altın türü varsayılanı `gram` (artık "seçmediniz" hatası yok).
+  - Tüm `Alert.alert` -> `AppAlert.alert` (Income, Expense, Debts, Settings); emoji başlıklar kaldırıldı.
+  - TabNavigator: header ve tab bar temalı.
+- **Doğrulama:** `tsc --noEmit` temiz; kodda native `Alert`/`Picker` kalmadı. Cihazda görsel kontrol kullanıcıda.
+- **Kalan:** Settings ekranı renkleri, Dashboard çift başlık, `app.json` automatic (rebuild), Picker paketinin kaldırılması (rebuild).
+
 ## 2026-10-27 — Faz 1 / Adım 1: Tarih ve tutar doğruluğu (BUG-01, BUG-02)
 
 - **Ne:** Yeni `src/core/utils/format.ts`: `toLocalDateString(date)` (yerel YYYY-MM-DD), `parseAmount(str)` (TR "1.250,50" ve "1250.50" kabul, ≤0/geçersizse `null`).

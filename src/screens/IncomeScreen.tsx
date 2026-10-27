@@ -5,17 +5,20 @@ import {
     TextInput,
     TouchableOpacity,
     StyleSheet,
-    Alert,
     ActivityIndicator,
     ScrollView,
     Platform,
 } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useFocusEffect } from '@react-navigation/native';
 import { IncomeService } from '../features/transactions/services/IncomeService';
 import { CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
 import { parseAmount, toLocalDateString } from '../core/utils/format';
+import { useTheme } from '../core/theme/ThemeContext';
+import { ThemeColors } from '../core/theme/colors';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { AppAlert } from '../components/AppDialog';
+import { CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS } from '../features/transactions/options';
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
     TRY: '₺',
@@ -41,9 +44,10 @@ const formatTransactionAmount = (item: Transaction): string => {
 };
 
 export default function IncomeScreen() {
+    const { colors } = useTheme();
     const [amount, setAmount] = useState('');
     const [currency, setCurrency] = useState<CurrencyCode>('TRY');
-    const [goldType, setGoldType] = useState<GoldType | null>(null);
+    const [goldType, setGoldType] = useState<GoldType>('gram');
     const [note, setNote] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -86,12 +90,7 @@ export default function IncomeScreen() {
     const handleSave = async () => {
         const value = parseAmount(amount);
         if (value === null) {
-            Alert.alert('Hata', 'Geçerli bir tutar giriniz');
-            return;
-        }
-
-        if (currency === 'GOLD' && !goldType) {
-            Alert.alert('Hata', 'Altın türü seçmelisiniz');
+            AppAlert.alert('Geçersiz tutar', 'Lütfen sıfırdan büyük bir tutar giriniz.', undefined, 'warning');
             return;
         }
 
@@ -111,11 +110,11 @@ export default function IncomeScreen() {
             setAmount('');
             setNote('');
             setCurrency('TRY');
-            setGoldType(null);
+            setGoldType('gram');
             setTxDate(new Date());
             await loadRecords();
         } catch (error) {
-            Alert.alert('❌ Hata', 'Gelir kaydedilemedi');
+            AppAlert.alert('Kaydedilemedi', 'Gelir kaydedilirken bir hata oluştu.', undefined, 'error');
             console.error(error);
         } finally {
             setLoading(false);
@@ -123,7 +122,7 @@ export default function IncomeScreen() {
     };
 
     const handleDelete = (item: Transaction) => {
-        Alert.alert(
+        AppAlert.alert(
             'Kaydı Sil',
             `${formatTransactionAmount(item)} tutarındaki gelir kaydını silmek istiyor musunuz?`,
             [
@@ -136,13 +135,16 @@ export default function IncomeScreen() {
                             await IncomeService.deleteIncome(item.id);
                             await loadRecords();
                         } catch (e) {
-                            Alert.alert('Hata', 'Kayıt silinemedi');
+                            AppAlert.alert('Silinemedi', 'Kayıt silinirken bir hata oluştu.', undefined, 'error');
                         }
                     },
                 },
-            ]
+            ],
+            'warning'
         );
     };
+
+    const styles = createStyles(colors);
 
     return (
         <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -155,33 +157,21 @@ export default function IncomeScreen() {
                 value={amount}
                 onChangeText={setAmount}
                 placeholder="0"
+                placeholderTextColor={colors.textTertiary}
             />
 
             <Text style={styles.label}>Para Birimi</Text>
-            <View style={styles.pickerWrapper}>
-                <Picker selectedValue={currency} onValueChange={setCurrency}>
-                    <Picker.Item label="Türk Lirası (₺)" value="TRY" />
-                    <Picker.Item label="Dolar ($)" value="USD" />
-                    <Picker.Item label="Euro (€)" value="EUR" />
-                    <Picker.Item label="Altın" value="GOLD" />
-                </Picker>
-            </View>
+            <SegmentedControl options={CURRENCY_OPTIONS} value={currency} onChange={setCurrency} />
 
             {currency === 'GOLD' && (
                 <>
                     <Text style={styles.label}>Altın Türü</Text>
-                    <View style={styles.pickerWrapper}>
-                        <Picker
-                            selectedValue={goldType}
-                            onValueChange={setGoldType}
-                        >
-                            <Picker.Item label="Seçiniz" value={null} />
-                            <Picker.Item label="Gram" value="gram" />
-                            <Picker.Item label="Çeyrek" value="ceyrek" />
-                            <Picker.Item label="Yarım" value="yarim" />
-                            <Picker.Item label="Tam" value="tam" />
-                        </Picker>
-                    </View>
+                    <SegmentedControl
+                        options={GOLD_TYPE_OPTIONS}
+                        value={goldType}
+                        onChange={setGoldType}
+                        activeColor={colors.gold}
+                    />
                 </>
             )}
 
@@ -205,12 +195,13 @@ export default function IncomeScreen() {
                 value={note}
                 onChangeText={setNote}
                 placeholder="İsteğe bağlı"
+                placeholderTextColor={colors.textTertiary}
                 multiline
             />
 
             <TouchableOpacity style={styles.button} onPress={handleSave} disabled={loading}>
                 {loading ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={colors.onPrimary} />
                 ) : (
                     <Text style={styles.buttonText}>Kaydet</Text>
                 )}
@@ -219,7 +210,7 @@ export default function IncomeScreen() {
             {/* This month's income history */}
             <View style={styles.historyHeader}>
                 <Text style={styles.historyTitle}>Bu Ayki Gelirler</Text>
-                {listLoading && <ActivityIndicator size="small" color="#1e293b" />}
+                {listLoading && <ActivityIndicator size="small" color={colors.primary} />}
             </View>
 
             {records.length === 0 ? (
@@ -244,10 +235,10 @@ export default function IncomeScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#fff',
+        backgroundColor: colors.background,
     },
     content: {
         padding: 16,
@@ -257,47 +248,44 @@ const styles = StyleSheet.create({
         fontSize: 22,
         fontWeight: '600',
         marginBottom: 20,
+        color: colors.text,
     },
     label: {
         fontSize: 14,
         marginTop: 12,
-        marginBottom: 4,
-        color: '#444',
+        marginBottom: 6,
+        color: colors.textSecondary,
     },
     input: {
         borderWidth: 1,
-        borderColor: '#ddd',
-        borderRadius: 8,
-        padding: 10,
+        borderColor: colors.border,
+        backgroundColor: colors.surface,
+        color: colors.text,
+        borderRadius: 10,
+        padding: 12,
         fontSize: 16,
-    },
-    pickerWrapper: {
-        borderWidth: 1,
-        borderColor: '#ddd',
-        borderRadius: 8,
-        overflow: 'hidden',
     },
     dateButton: {
         borderWidth: 1,
-        borderColor: '#ddd',
-        borderRadius: 8,
+        borderColor: colors.border,
+        borderRadius: 10,
         padding: 12,
         alignItems: 'center',
-        backgroundColor: '#f9f9f9',
+        backgroundColor: colors.surfaceMuted,
     },
     dateButtonText: {
         fontSize: 14,
-        color: '#333',
+        color: colors.text,
     },
     button: {
         marginTop: 24,
-        backgroundColor: '#1e293b',
+        backgroundColor: colors.primary,
         padding: 14,
         borderRadius: 10,
         alignItems: 'center',
     },
     buttonText: {
-        color: '#fff',
+        color: colors.onPrimary,
         fontSize: 16,
         fontWeight: '600',
     },
@@ -311,10 +299,10 @@ const styles = StyleSheet.create({
     historyTitle: {
         fontSize: 18,
         fontWeight: '600',
-        color: '#333',
+        color: colors.text,
     },
     emptyText: {
-        color: '#999',
+        color: colors.textTertiary,
         fontStyle: 'italic',
         marginTop: 4,
     },
@@ -322,12 +310,12 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        backgroundColor: '#f9fafb',
+        backgroundColor: colors.surface,
         borderRadius: 10,
         padding: 14,
         marginBottom: 10,
         borderLeftWidth: 4,
-        borderLeftColor: '#4CAF50',
+        borderLeftColor: colors.income,
     },
     recordInfo: {
         flex: 1,
@@ -336,21 +324,21 @@ const styles = StyleSheet.create({
     recordAmount: {
         fontSize: 16,
         fontWeight: '700',
-        color: '#333',
+        color: colors.text,
     },
     recordMeta: {
         fontSize: 12,
-        color: '#888',
+        color: colors.textTertiary,
         marginTop: 2,
     },
     deleteButton: {
-        backgroundColor: '#fee2e2',
+        backgroundColor: colors.error + '1F',
         paddingHorizontal: 14,
         paddingVertical: 8,
         borderRadius: 8,
     },
     deleteButtonText: {
-        color: '#D32F2F',
+        color: colors.error,
         fontSize: 13,
         fontWeight: '600',
     },

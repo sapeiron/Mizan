@@ -1,7 +1,8 @@
 # Mizan Tasarım Sistemi
 
 > Kaynak: `ui-ux-pro-max` skill'i (design-system + typography + react-native stack aramaları, 2026-10-27), finans uygulamasına göre süzüldü.
-> Durum: **öneri**. Faz 2'de `src/core/theme/` altına uygulanacak. Uygulandıkça bu dosya gerçek token'larla güncellenir.
+> Durum: **uygulanıyor**. Token'lar `src/core/theme/colors.ts`'te (kaynak orası). Hazır bileşenler: `SegmentedControl`, `AppDialog`/`AppAlert`.
+> Tablodan sapmalar (2026-10-27): koyu `surfaceMuted` `#1E293B` (önerilen `#101A34` zeminden ayırt edilemiyordu), koyu `border` `#334155`, koyu `primary` `#2563EB` ve koyu `error` `#DC2626` (beyaz yazılı butonda 4.5:1 için). Ek token'lar: `overlay`, `textTertiary`, `card`, `divider`, `chart*`.
 
 ## Yön
 
@@ -58,6 +59,16 @@ Kural: bileşenlerde ham hex yok; her renk `useTheme().colors` üzerinden. Renk 
 
 - Yalnızca Ionicons (`@expo/vector-icons`). Emoji ikon olarak kullanılmaz (Alert başlıkları dahil).
 - Kategori ikonları `categories.icon` alanındaki Ionicons adlarıyla eşleşir.
+
+## Diyaloglar
+
+`Alert.alert` kullanılmaz. Yerine `AppAlert.alert(title, message?, buttons?, variant?)`. İmza Alert ile aynı, ek olarak `variant`: `info` | `success` | `error` | `warning`; ikon ve renk buradan gelir. Buton `style`: `cancel` gri, `destructive` kırmızı, varsayılan primary. `AppDialogHost` `App.tsx`'te `ThemeProvider` içinde bir kez bağlı.
+
+Başlık kısa ve somut ("Geçersiz tutar"); "Hata" yalnızca beklenmeyen hatalarda. Emoji yok.
+
+## Seçim
+
+Kısa seçenek listeleri (≤ 4–5) için native `Picker` değil `SegmentedControl`. Seçenekler `src/features/transactions/options.ts`'te. Altın türü seçiminde `activeColor={colors.gold}`.
 
 ## Ortak bileşenler (Faz 2'de oluşturulacak)
 

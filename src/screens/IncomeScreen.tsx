@@ -11,8 +11,11 @@ import {
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { IncomeService } from '../features/transactions/services/IncomeService';
-import { CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
+import { CategoryService } from '../features/transactions/services/CategoryService';
+import { Category, CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
+import { CategoryPicker } from '../components/CategoryPicker';
 import { parseAmount, toLocalDateString } from '../core/utils/format';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
@@ -50,6 +53,8 @@ export default function IncomeScreen() {
     const [goldType, setGoldType] = useState<GoldType>('gram');
     const [note, setNote] = useState('');
     const [loading, setLoading] = useState(false);
+    const [categories, setCategories] = useState<Category[]>([]);
+    const [categoryId, setCategoryId] = useState<string | null>(null);
 
     // Transaction date (defaults to today, can be back-dated)
     const [txDate, setTxDate] = useState<Date>(new Date());
@@ -75,6 +80,9 @@ export default function IncomeScreen() {
     useFocusEffect(
         useCallback(() => {
             loadRecords();
+            CategoryService.getCategories('INCOME')
+                .then(setCategories)
+                .catch(error => console.error('Failed to load categories', error));
         }, [])
     );
 
@@ -94,6 +102,11 @@ export default function IncomeScreen() {
             return;
         }
 
+        if (!categoryId) {
+            AppAlert.alert('Kategori seçilmedi', 'Lütfen bir kategori seçiniz.', undefined, 'warning');
+            return;
+        }
+
         try {
             setLoading(true);
 
@@ -101,7 +114,7 @@ export default function IncomeScreen() {
                 amount: value,
                 currency_code: currency,
                 gold_type: currency === 'GOLD' ? goldType : null,
-                category_id: 'cat_salary', // Geçici olarak varsayılan bir kategori (Maaş)
+                category_id: categoryId,
                 date: toLocalDateString(txDate),
                 note: note || undefined,
             });
@@ -111,6 +124,7 @@ export default function IncomeScreen() {
             setNote('');
             setCurrency('TRY');
             setGoldType('gram');
+            setCategoryId(null);
             setTxDate(new Date());
             await loadRecords();
         } catch (error) {
@@ -173,6 +187,9 @@ export default function IncomeScreen() {
                 </>
             )}
 
+            <Text style={styles.label}>Kategori</Text>
+            <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} />
+
             <Text style={styles.label}>İşlem Tarihi</Text>
             <TouchableOpacity style={styles.dateButton} onPress={() => setShowDatePicker(true)}>
                 <Text style={styles.dateButtonText}>{txDate.toLocaleDateString('tr-TR')}</Text>
@@ -216,9 +233,17 @@ export default function IncomeScreen() {
             ) : (
                 records.map(item => (
                     <View key={item.id} style={styles.recordCard}>
+                        <View style={[styles.recordIcon, { backgroundColor: (item.category_color ?? colors.income) + '26' }]}>
+                            <Ionicons
+                                name={(item.category_icon ?? 'pricetag') as keyof typeof Ionicons.glyphMap}
+                                size={18}
+                                color={item.category_color ?? colors.income}
+                            />
+                        </View>
                         <View style={styles.recordInfo}>
                             <Text style={styles.recordAmount}>{formatTransactionAmount(item)}</Text>
                             <Text style={styles.recordMeta}>
+                                {item.category_name ? `${item.category_name} · ` : ''}
                                 {new Date(item.date).toLocaleDateString('tr-TR')}
                                 {item.note ? ` · ${item.note}` : ''}
                             </Text>
@@ -308,6 +333,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         marginBottom: 10,
         borderLeftWidth: 4,
         borderLeftColor: colors.income,
+    },
+    recordIcon: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 12,
     },
     recordInfo: {
         flex: 1,

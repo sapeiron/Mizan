@@ -19,7 +19,7 @@ Sahibinin kendi bütçesini yönettiği kişisel mobil uygulama. Hedef görünü
 | Dil | TypeScript 5.9 (strict ayarı: `tsconfig.json`'a bak) |
 | Veri | `expo-sqlite` (sync open, async sorgular), dosya: `mizan.db` |
 | Navigasyon | React Navigation 7: native-stack (Root) > bottom-tabs (5 sekme) |
-| Grafik | `react-native-gifted-charts` (+ `react-native-svg`) |
+| Grafik | `react-native-gifted-charts` (peer: `react-native-svg`, `react-native-linear-gradient` — import edilmese de ŞART) |
 | Bildirim | `expo-notifications` — yalnızca local, push yok |
 | Yedek | `expo-file-system` + `expo-sharing` + `expo-document-picker` (JSON) |
 | Tema | Kendi `ThemeContext`'i + `AsyncStorage` (`APP_THEME` anahtarı) |
@@ -27,6 +27,8 @@ Sahibinin kendi bütçesini yönettiği kişisel mobil uygulama. Hedef görünü
 | Android izinleri | `app.json` `android.permissions`: `USE_EXACT_ALARM` (hatırlatmalar zamanında çalsın diye) |
 
 Native değişiklik akışı (`app.json`, native paket ekle/çıkar): `npx expo prebuild -p android --no-install` (mevcut `android/`'ı günceller) -> Metro'yu durdur -> `npx expo run:android`. `android/` gitignore'da; elle düzenleme yapma, her şey `app.json`/config plugin üzerinden.
+
+Paket kaldırmadan önce: yalnızca `src/` import'larına değil, diğer paketlerin `peerDependencies`'ine de bak (`grep -l "<paket>" node_modules/*/package.json`).
 
 Çalıştırma: `npx expo run:android` (native build, fiziksel cihaz: Samsung Galaxy S23 `SM_S911B`, USB). `adb` PATH'te değil: `$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe`. Git: çalışma dalı `dev`, kararlı dal `main`. `android/` ve `ios/` gitignore'da (prebuild ile üretilir). Paket adı: `com.shambaiia.Mizan`. EAS projectId `app.json`'da.
 
@@ -48,10 +50,12 @@ src/
   components/
     SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)
     AppDialog.tsx             AppDialogHost + AppAlert.alert (Alert.alert yerine, temalı)
+    CategoryPicker.tsx        Kategori ikon ızgarası (4'lü)
   features/transactions/
     options.ts                CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS
     types/index.ts            Transaction, Debt, DTO'lar, CurrencyCode, GoldType
-    services/IncomeService.ts add / getMonthly / getMonthlySummary / delete (soft)
+    services/CategoryService.ts getCategories(type) (arşivlenmemiş)
+    services/IncomeService.ts add / getMonthly (kategori join) / getMonthlySummary / delete (soft)
     services/ExpenseService.ts aynı + bildirim iptali
     services/DebtsService.ts  add / getActive / settle / addPayment / getDebtSummary (kullanılmıyor)
   navigation/
@@ -71,13 +75,14 @@ Para tutarları `REAL`. Tarihler `TEXT`. ID'ler `TEXT` (UUID, `expo-crypto`). `P
 
 - **currencies**: `code` PK (TRY, USD, EUR, GOLD), `symbol`, `name_tr`, `is_active`
 - **categories**: `id` PK, `name`, `type` (INCOME|EXPENSE), `icon`, `color`, `is_archived`, zaman damgaları
-  - Seed: `cat_salary`, `cat_gift` (gelir); `cat_market`, `cat_bills`, `cat_rent`, `cat_transport`, `cat_debt` (gider)
-  - UI'da kategori seçimi **yok**: gelir hep `cat_salary`, gider hep `cat_market`
+  - Seed: 14 varsayılan (bkz. `DEFAULT_CATEGORIES`); UI: `CategoryPicker` ile zorunlu seçim
 - **transactions**: `id`, `amount`, `currency_code` FK, `gold_type` (gram|ceyrek|yarim|tam|NULL), `category_id` FK, `note`, `date` (YYYY-MM-DD), `type` (INCOME|EXPENSE), `due_date`, `reminder_date`, `notification_id`, `created_at`, `updated_at`, `deleted_at` (soft delete)
 - **debts**: `id`, `contact_name`, `amount`, `remaining_amount`, `currency_code` FK, `gold_type`, `type` (OWE|RECEIVABLE), `due_date`, `reminder_date`, `notification_id`, `note`, `is_settled`, `settled_at`, zaman damgaları
   - Ödeme geçmişi tablosu yok; kısmi ödeme yalnızca `remaining_amount`'u düşürür.
 
-**Şema sürümü: v1** (`PRAGMA user_version`).
+**Şema sürümü: v2** (`PRAGMA user_version`). v1 taban şema; v2 kategori ikon düzeltmesi.
+
+Varsayılan kategoriler `db.ts` `DEFAULT_CATEGORIES` (sabit id'ler, Ionicons adları); her açılışta `INSERT OR IGNORE`. Kategori **silinmez**, `is_archived = 1` yapılır.
 
 Migration: `src/core/database/migrations.ts` -> `MIGRATIONS[i]` sürümü i'den i+1'e çıkarır; her biri sürüm artışıyla birlikte tek transaction'da çalışır. `initDatabase` sırası: `PRAGMA foreign_keys = ON` -> `runMigrations` -> seed. Uygulamadan yeni bir DB sürümüyle karşılaşılırsa hata fırlatır.
 - Şema değişikliği = listeye **yeni** migration ekle; yayınlanmış migration'ı asla düzenleme.

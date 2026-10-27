@@ -2,6 +2,20 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Rebuild sonrası: linear-gradient geri yüklendi
+
+- Rebuild sonrası `USE_EXACT_ALARM: granted=true` (dumpsys package). Ancak uygulama açılışta çöktü: `Gradient package was not found`. Sebep: TD-05'te `react-native-linear-gradient` "kullanılmıyor" diye kaldırılmıştı; gifted-charts'ın peer dependency'si. `npm install react-native-linear-gradient@^2.8.3` ile geri yüklendi. Tekrar native rebuild gerekiyor.
+- Ders: paket kaldırmadan önce peer dependency kontrolü (PROJECT.md'ye kural eklendi).
+
+## 2026-10-27 — Faz 3 / Adım 1: Kategori seçimi (BUG-08)
+
+- **Ne:**
+  - Migration **v2**: geçersiz Ionicons adları düzeltildi (`file` -> `document-text`, `credit-card` -> `card`).
+  - `db.ts` `DEFAULT_CATEGORIES` (14 adet: 4 gelir, 10 gider; yeni: Ek Gelir, Gelir/Diğer, Yeme-İçme, Sağlık, Giyim, Eğlence, Gider/Diğer). `seedCategories` her açılışta `INSERT OR IGNORE` -> kategoriler silinmez, arşivlenir.
+  - Yeni `CategoryService.getCategories(type)`, `Category` tipi, `components/CategoryPicker.tsx` (4'lü ikon ızgarası).
+  - Gelir/Gider: kategori seçimi zorunlu, sabit `cat_salary`/`cat_market` kaldırıldı; liste sorguları `LEFT JOIN categories`, kayıtlarda kategori ikonu + adı.
+- **Doğrulama:** `tsc` temiz; Node testi: v1 -> v2 ikonlar düzeldi, diğerleri dokunulmadı, `INSERT OR IGNORE` mevcut kaydı ezmiyor. Rebuild sonrası kullanıcı: kategori seçimi, bildirim zamanlaması ve bildirimden Borçlar'a yönlendirme çalışıyor.
+
 ## 2026-10-27 — Faz 1 / Adım 3: Bildirim düzeltmeleri (BUG-05, 06, 07) + TD-06
 
 - **BUG-05:** `App.tsx` bildirime dokunulunca `navigate('Root', { screen })` (RN Navigation 7 iç içe ekrana çıplak adla gitmez; `@react-navigation/core` 7.14.0'da `navigationInChildEnabled = false` doğrulandı). Uygulama kapalıyken dokunma: `Notifications.getLastNotificationResponse()`; navigasyon hazır değilse ekran `pendingScreen`'de bekler, `NavigationContainer.onReady`'de açılır; yanıt `clearLastNotificationResponse()` ile temizlenir.

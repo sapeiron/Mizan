@@ -17,6 +17,18 @@ export interface Transaction {
     created_at: string;
     updated_at: string;
     deleted_at: string | null;
+    // Joined from categories in list queries
+    category_name?: string | null;
+    category_icon?: string | null;
+    category_color?: string | null;
+}
+
+export interface Category {
+    id: string;
+    name: string;
+    type: TransactionType;
+    icon: string | null;
+    color: string | null;
 }
 
 export interface CreateIncomeDTO {

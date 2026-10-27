@@ -11,8 +11,11 @@ import {
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { ExpenseService } from '../features/transactions/services/ExpenseService';
-import { CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
+import { CategoryService } from '../features/transactions/services/CategoryService';
+import { Category, CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
+import { CategoryPicker } from '../components/CategoryPicker';
 import { NotificationService } from '../core/services/NotificationService';
 import { parseAmount, toLocalDateString } from '../core/utils/format';
 import { pickDateTimeAndroid } from '../core/utils/pickDateTime';
@@ -52,6 +55,8 @@ export default function ExpenseScreen() {
     const [goldType, setGoldType] = useState<GoldType>('gram');
     const [note, setNote] = useState('');
     const [loading, setLoading] = useState(false);
+    const [categories, setCategories] = useState<Category[]>([]);
+    const [categoryId, setCategoryId] = useState<string | null>(null);
 
     // Date State
     const [showTxDatePicker, setShowTxDatePicker] = useState(false);
@@ -81,6 +86,9 @@ export default function ExpenseScreen() {
     useFocusEffect(
         useCallback(() => {
             loadRecords();
+            CategoryService.getCategories('EXPENSE')
+                .then(setCategories)
+                .catch(error => console.error('Failed to load categories', error));
         }, [])
     );
 
@@ -106,6 +114,11 @@ export default function ExpenseScreen() {
             return;
         }
 
+        if (!categoryId) {
+            AppAlert.alert('Kategori seçilmedi', 'Lütfen bir kategori seçiniz.', undefined, 'warning');
+            return;
+        }
+
         if (reminderDate && reminderDate.getTime() <= Date.now()) {
             AppAlert.alert('Geçersiz hatırlatma', 'Hatırlatma zamanı ileri bir tarih ve saat olmalı.', undefined, 'warning');
             return;
@@ -121,7 +134,7 @@ export default function ExpenseScreen() {
                 amount: value,
                 currency_code: currency,
                 gold_type: currency === 'GOLD' ? goldType : null,
-                category_id: 'cat_market',
+                category_id: categoryId,
                 date: toLocalDateString(txDate),
                 note: note || undefined,
                 due_date: dueDate?.toISOString(),
@@ -133,6 +146,7 @@ export default function ExpenseScreen() {
             setNote('');
             setCurrency('TRY');
             setGoldType('gram');
+            setCategoryId(null);
             setTxDate(new Date());
             setDueDate(null);
             setReminderDate(null);
@@ -235,6 +249,9 @@ export default function ExpenseScreen() {
                 </>
             )}
 
+            <Text style={styles.label}>Kategori</Text>
+            <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} />
+
             <Text style={styles.label}>İşlem Tarihi</Text>
             <TouchableOpacity style={styles.dateButton} onPress={() => setShowTxDatePicker(true)}>
                 <Text style={styles.dateButtonText}>{txDate.toLocaleDateString('tr-TR')}</Text>
@@ -322,9 +339,17 @@ export default function ExpenseScreen() {
             ) : (
                 records.map(item => (
                     <View key={item.id} style={styles.recordCard}>
+                        <View style={[styles.recordIcon, { backgroundColor: (item.category_color ?? colors.expense) + '26' }]}>
+                            <Ionicons
+                                name={(item.category_icon ?? 'pricetag') as keyof typeof Ionicons.glyphMap}
+                                size={18}
+                                color={item.category_color ?? colors.expense}
+                            />
+                        </View>
                         <View style={styles.recordInfo}>
                             <Text style={styles.recordAmount}>{formatTransactionAmount(item)}</Text>
                             <Text style={styles.recordMeta}>
+                                {item.category_name ? `${item.category_name} · ` : ''}
                                 {new Date(item.date).toLocaleDateString('tr-TR')}
                                 {item.note ? ` · ${item.note}` : ''}
                             </Text>
@@ -416,6 +441,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         marginBottom: 10,
         borderLeftWidth: 4,
         borderLeftColor: colors.expense,
+    },
+    recordIcon: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 12,
     },
     recordInfo: {
         flex: 1,

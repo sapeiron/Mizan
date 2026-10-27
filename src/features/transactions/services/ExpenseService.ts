@@ -61,12 +61,13 @@ export const ExpenseService = {
 
         return db.getAllAsync<Transaction>(
             `
-      SELECT *
-      FROM ${TABLE_NAME}
-      WHERE type = 'EXPENSE'
-        AND date LIKE ?
-        AND deleted_at IS NULL
-      ORDER BY date DESC, created_at DESC
+      SELECT t.*, c.name AS category_name, c.icon AS category_icon, c.color AS category_color
+      FROM ${TABLE_NAME} t
+      LEFT JOIN categories c ON c.id = t.category_id
+      WHERE t.type = 'EXPENSE'
+        AND t.date LIKE ?
+        AND t.deleted_at IS NULL
+      ORDER BY t.date DESC, t.created_at DESC
       `,
             [datePattern]
         );

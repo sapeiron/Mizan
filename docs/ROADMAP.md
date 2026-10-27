@@ -30,7 +30,7 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - Doğrulama: her ekran açık/koyu ekran görüntüsü; kontrol listesi.
 
 ## Faz 3 — Kategoriler ve düzenleme
-- [ ] Gelir/gider formunda kategori seçimi (ikonlu ızgara) (BUG-08)
+- [x] Gelir/gider formunda kategori seçimi (ikonlu ızgara) (BUG-08) — 2026-10-27, şema v2
 - [ ] Kategori yönetimi (ekle/arşivle) — Ayarlar altında
 - [ ] Kayıt düzenleme: gelir, gider, borç (FEAT-05)
 - [ ] Listede ay seçimi (BUG-10)

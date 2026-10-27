@@ -46,23 +46,35 @@ const seedCurrencies = async () => {
   }
 };
 
+// Fixed ids so defaults are stable across installs and backups.
+// Icons must be valid Ionicons names.
+const DEFAULT_CATEGORIES: [id: string, name: string, type: 'INCOME' | 'EXPENSE', icon: string, color: string][] = [
+  ['cat_salary', 'Maaş', 'INCOME', 'cash', '#4CAF50'],
+  ['cat_side_income', 'Ek Gelir', 'INCOME', 'briefcase', '#0EA5E9'],
+  ['cat_gift', 'Hediye', 'INCOME', 'gift', '#9C27B0'],
+  ['cat_income_other', 'Diğer', 'INCOME', 'ellipsis-horizontal', '#64748B'],
+  ['cat_market', 'Market', 'EXPENSE', 'cart', '#F44336'],
+  ['cat_food', 'Yeme-İçme', 'EXPENSE', 'restaurant', '#F97316'],
+  ['cat_bills', 'Faturalar', 'EXPENSE', 'document-text', '#FF9800'],
+  ['cat_rent', 'Kira', 'EXPENSE', 'home', '#2196F3'],
+  ['cat_transport', 'Ulaşım', 'EXPENSE', 'bus', '#00BCD4'],
+  ['cat_health', 'Sağlık', 'EXPENSE', 'medkit', '#EF4444'],
+  ['cat_clothing', 'Giyim', 'EXPENSE', 'shirt', '#A855F7'],
+  ['cat_fun', 'Eğlence', 'EXPENSE', 'game-controller', '#EC4899'],
+  ['cat_debt', 'Borç Ödemesi', 'EXPENSE', 'card', '#795548'],
+  ['cat_expense_other', 'Diğer', 'EXPENSE', 'ellipsis-horizontal', '#64748B'],
+];
+
+/**
+ * Inserts any missing default category. Runs on every start, so categories
+ * must be archived (is_archived = 1), never deleted, or defaults come back.
+ */
 const seedCategories = async () => {
-  const result = await db.getFirstAsync<{ count: number }>('SELECT count(*) as count FROM categories');
-  if (result && result.count === 0) {
-    // Use fixed UUIDs for default categories to ensure consistency if needed, 
-    // or just let them be random if we had a UUID generator here. 
-    // For simplicity in SQL, we can use hardcoded UUID-like strings or just random text since ID is text.
-    await db.execAsync(`
-            INSERT INTO categories (id, name, type, icon, color) VALUES
-            ('cat_salary', 'Maaş', 'INCOME', 'cash', '#4CAF50'),
-            ('cat_gift', 'Hediye', 'INCOME', 'gift', '#9C27B0'),
-            ('cat_market', 'Market', 'EXPENSE', 'cart', '#F44336'),
-            ('cat_bills', 'Faturalar', 'EXPENSE', 'file', '#FF9800'),
-            ('cat_rent', 'Kira', 'EXPENSE', 'home', '#2196F3'),
-            ('cat_transport', 'Ulaşım', 'EXPENSE', 'bus', '#00BCD4'),
-            ('cat_debt', 'Borç Ödemesi', 'EXPENSE', 'credit-card', '#795548');
-        `);
-    console.log('Seeded default categories');
+  for (const [id, name, type, icon, color] of DEFAULT_CATEGORIES) {
+    await db.runAsync(
+      'INSERT OR IGNORE INTO categories (id, name, type, icon, color) VALUES (?, ?, ?, ?, ?)',
+      [id, name, type, icon, color]
+    );
   }
 };
 

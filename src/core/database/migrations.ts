@@ -89,6 +89,14 @@ const MIGRATIONS: Migration[] = [
         await addColumnIfMissing(db, 'debts', 'reminder_date', 'TEXT');
         await addColumnIfMissing(db, 'debts', 'notification_id', 'TEXT');
     },
+
+    // v2 — Seeded category icons that do not exist in Ionicons
+    async (db) => {
+        await db.execAsync(`
+            UPDATE categories SET icon = 'document-text' WHERE id = 'cat_bills' AND icon = 'file';
+            UPDATE categories SET icon = 'card' WHERE id = 'cat_debt' AND icon = 'credit-card';
+        `);
+    },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

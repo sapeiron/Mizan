@@ -174,8 +174,8 @@ export const BackupService = {
                 // Insert Transactions
                 for (const t of backupData.data.transactions) {
                     await db.runAsync(
-                        `INSERT INTO transactions (id, amount, currency_code, gold_type, category_id, note, date, type, due_date, reminder_date, notification_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [t.id, t.amount, t.currency_code, t.gold_type, t.category_id, t.note, t.date, t.type, t.due_date ?? null, t.reminder_date ?? null, t.notification_id ?? null, t.created_at, t.updated_at, t.deleted_at]
+                        `INSERT INTO transactions (id, amount, currency_code, gold_type, category_id, note, date, type, due_date, reminder_date, notification_id, debt_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [t.id, t.amount, t.currency_code, t.gold_type, t.category_id, t.note, t.date, t.type, t.due_date ?? null, t.reminder_date ?? null, t.notification_id ?? null, t.debt_id ?? null, t.created_at, t.updated_at, t.deleted_at]
                     );
                 }
 

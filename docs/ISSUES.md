@@ -14,7 +14,8 @@
 - [x] **BUG-07 (O) Veri silme / içe aktarma bildirimleri temizlemiyor.** _Düzeltildi 2026-10-27: `NotificationService.cancelAll`; `clearAllData` iptal ediyor; içe aktarma commit sonrası iptal + gelecek tarihli hatırlatmaları yeniden kuruyor (`rescheduleReminders`)._ `clearAllData` ve `importData` planlı bildirimleri iptal etmiyor; içe aktarılan `notification_id`'ler bu cihazda geçersiz, hatırlatmalar yeniden planlanmıyor.
 - [x] **BUG-08 (O) Kategori seçimi yok.** _Düzeltildi 2026-10-27: `CategoryPicker`, zorunlu seçim, listelerde kategori. Eski kayıtlar kendi kategorilerinde (Maaş/Market) kalır._ Tüm gelirler "Maaş", tüm giderler "Market" kategorisine yazılıyor (`category_id` sabit).
 - [ ] **BUG-09 (O) "Net Varlık" yanıltıcı.** Dashboard'daki değer yalnızca seçili ayın gelir − gideri; gerçek varlık (hesap bakiyesi, yatırım, borç) değil.
-- [ ] **BUG-10 (D) Gelir/Gider listeleri yalnızca içinde bulunulan ayı gösteriyor**; geçmiş aylara bakılamıyor (Dashboard'da ay seçici var ama listede yok).
+- [x] **BUG-10 (D) Gelir/Gider listeleri yalnızca içinde bulunulan ayı gösteriyor.** _Düzeltildi 2026-10-27: ortak `MonthSelector` listelerin üstünde._
+- [x] **BUG-19 (O) Ayın 29–31'inde önceki aya geçilemiyor.** Dashboard `setMonth(getMonth() - 1)` taşıyordu (31 Ekim -> "31 Eylül" -> 1 Ekim). _Düzeltildi 2026-10-27: `MonthSelector` her zaman ayın 1'ini üretir._
 - [ ] **BUG-11 (D) İçe aktarma transaction'ı.** `BEGIN/COMMIT` `execAsync` ile elle yönetiliyor; expo-sqlite'ın `withExclusiveTransactionAsync`'i daha güvenli. Ayrıca yedek dosyasındaki alanlar tip/şema kontrolünden geçmiyor.
 - [x] **BUG-13 (Y) Para birimi seçimi görünmüyor.** Telefon koyu moddayken native `Picker`'ın seçili değeri beyaz zemine beyaz yazıyla çiziliyordu (kullanıcı bildirdi, ekran görüntüsüyle doğrulandı). _Düzeltildi 2026-10-27: `Picker` kaldırıldı, yerine `SegmentedControl`._
 - [x] **BUG-14 (D) İçe aktarmada dosya seçimi iptal edilince yine "Başarılı" çıkıyor.** _Düzeltildi 2026-10-27: `importData` artık `boolean` döner (iptal = `false`)._
@@ -31,7 +32,7 @@
 - [ ] **FEAT-04 Net varlık özeti**: hesaplar + yatırımlar + alacak − borç, tek para biriminde.
 - [x] **FEAT-05 Kayıt düzenleme**: _Gelir/gider (2026-10-27): listede karta dokun -> form dolar -> "Güncelle". Borç (2026-10-27): karta dokun -> düzenleme modalı; ödenen kısım korunur (kalan = yeni toplam − ödenen); modalda "Kaydı Sil" (kalıcı silme)._
 - [x] **BUG-18 (D) Seçilmiş vade/hatırlatma temizlenemiyor**: _Düzeltildi 2026-10-27: Gider ve Borç formlarında dolu tarih alanında ✕ (close-circle) ikonu._
-- [ ] **FEAT-06 Borç ödeme geçmişi**: kısmi ödemeler kaydedilmiyor; ödeme bir gider/gelir işlemi oluşturmuyor.
+- [ ] **FEAT-06 Borç ödeme geçmişi**: _Kısmen 2026-10-27 (kullanıcı isteği): kısmi ödeme ve "Ödendi/Tahsil Et" artık otomatik gider (OWE, `cat_debt`) / gelir (RECEIVABLE, `cat_debt_collection`) kaydı oluşturuyor, `transactions.debt_id` ile bağlı, borç güncellemesiyle aynı transaction'da. Bu kayıtlar Gelir/Gider ekranında düzenlenemez; silinirse ödeme geri alınır (`revertPayment`). Kalan: borç kartında ödeme geçmişi listesi (debt_id ile sorgulanabilir)._ Not: bu özellikten önceki ödemelerin işlem kaydı yok.
 
 ## Teknik borç
 

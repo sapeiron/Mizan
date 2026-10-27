@@ -2,6 +2,23 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Faz 3 / Adım 4: Listelerde ay seçimi (BUG-10, BUG-19)
+
+- **Ne:** Yeni `components/MonthSelector.tsx`. Dashboard'daki elle yazılmış ay seçici (+ `handlePrevMonth/NextMonth/isNextDisabled` ve stilleri) bununla değiştirildi. Gelir/Gider: "Bu Ayki …" yerine "Gelirler/Giderler" + `MonthSelector`; `listMonth` state'i, `useFocusEffect` bağımlılığı `[listMonth]`.
+- **Bulunan hata (BUG-19):** Dashboard `setMonth` ayın 29–31'inde taşıyıp aynı ayda kalıyordu. Bileşen ayın 1'ini kullanır.
+- **Doğrulama:** `tsc` temiz; cihazda Dashboard'da Ekim -> Eylül -> Ekim geçişi çalıştı (adb ile). Logcat'teki `handlePrevMonth/MonthSelector doesn't exist` hataları düzenleme ara durumundan; PROJECT.md'ye düzenleme sırası kuralı eklendi.
+
+## 2026-10-27 — FEAT-06 (kısmi): Borç ödemeleri otomatik gelir/gider kaydı
+
+- **Neden:** Kullanıcı isteği: kısmi ödeme veya ödendi işaretleme otomatik gidere (alacakta gelire) işlensin.
+- **Ne:**
+  - Migration **v3**: `transactions.debt_id` (FK'sız; borç silinse de geçmiş ödemeler kalır) + `cat_debt_collection` "Alacak Tahsilatı" (INCOME, wallet). `DEFAULT_CATEGORIES`'e de eklendi.
+  - `DebtsService`: `insertPaymentTransaction` yardımcı; `addPayment` ve `settleDebt` borç güncellemesi + işlem ekleme `withTransactionAsync` içinde; yeni `revertPayment`.
+  - Gelir/Gider ekranı: `debt_id`'li kayda dokununca "Otomatik kayıt" bilgisi (düzenleme yok); silme onayı "ödeme geri alınacak" der ve `revertPayment` çağırır.
+  - Borçlar ekranı: "Ödendi/Tahsil Et" onayı kalan tutarın gider/gelir olarak kaydedileceğini söyler; kısmi ödeme modalında bilgi satırı.
+  - Yedek içe aktarma `debt_id`'yi taşır.
+- **Doğrulama:** `tsc` temiz; Node: v3 migration (sütun + kategori), geri alma SQL'i (yeniden açma, toplamla sınırlama). Cihaz: `Database migrated to v3`. Akış kullanıcı testi bekliyor.
+
 ## 2026-10-27 — Faz 3 / Adım 3: Borç düzenleme/silme (FEAT-05), tarih temizleme (BUG-18), kategori ızgarası
 
 - **Kategori ızgarası:** kullanıcı bildirdi: 4 yerine 3'lü diziliyor. Sebep `width: '23.5%'` + `gap: 8` ~360dp'de taşıyordu. `%25` hücre + iç padding, kutular küçültüldü. Cihaz ekran görüntüsüyle 4'lü doğrulandı. Commit `e02df27`.

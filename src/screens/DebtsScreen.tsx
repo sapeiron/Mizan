@@ -239,17 +239,19 @@ export default function DebtsScreen() {
         );
     };
 
-    const handleSettle = async (id: string, name: string) => {
+    const handleSettle = async (debt: Debt) => {
+        const isOwe = debt.type === 'OWE';
         AppAlert.alert(
-            activeTab === 'OWE' ? 'Ödendi olarak işaretle' : 'Tahsil edildi olarak işaretle',
-            `"${name}" kaydı tamamlanmış sayılacak ve listeden kalkacak.`,
+            isOwe ? 'Ödendi olarak işaretle' : 'Tahsil edildi olarak işaretle',
+            `"${debt.contact_name}" kaydı kapanacak. Kalan ${formatDebtAmount(debt.remaining_amount, debt)} ` +
+                `${isOwe ? 'gider' : 'gelir'} olarak kaydedilecek.`,
             [
                 { text: 'İptal', style: 'cancel' },
                 {
                     text: 'Tamamla',
                     onPress: async () => {
                         try {
-                            await DebtsService.settleDebt(id);
+                            await DebtsService.settleDebt(debt.id);
                             fetchDebts();
                         } catch (e) {
                             AppAlert.alert('Hata', 'İşlem başarısız oldu.', undefined, 'error');
@@ -353,7 +355,7 @@ export default function DebtsScreen() {
                         </TouchableOpacity>
                         <TouchableOpacity
                             style={styles.settleButton}
-                            onPress={() => handleSettle(item.id, item.contact_name)}
+                            onPress={() => handleSettle(item)}
                         >
                             <Text style={styles.settleButtonText}>
                                 {activeTab === 'OWE' ? 'Ödendi İşaretle' : 'Tahsil Et'}
@@ -567,9 +569,14 @@ export default function DebtsScreen() {
                         <Text style={styles.modalTitle}>Ödeme Ekle</Text>
 
                         {selectedDebt && (
-                            <Text style={styles.paymentInfo}>
-                                {selectedDebt.contact_name} · Kalan: {formatDebtAmount(selectedDebt.remaining_amount, selectedDebt)}
-                            </Text>
+                            <>
+                                <Text style={styles.paymentInfo}>
+                                    {selectedDebt.contact_name} · Kalan: {formatDebtAmount(selectedDebt.remaining_amount, selectedDebt)}
+                                </Text>
+                                <Text style={styles.paymentHint}>
+                                    Ödeme otomatik olarak {selectedDebt.type === 'OWE' ? 'gider' : 'gelir'} kaydına da işlenir.
+                                </Text>
+                            </>
                         )}
 
                         <Text style={styles.label}>Ödenen Tutar</Text>
@@ -625,6 +632,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     settleButton: { backgroundColor: colors.surfaceMuted, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
     settleButtonText: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
     paymentInfo: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: 12 },
+    paymentHint: { fontSize: 12, color: colors.textTertiary, textAlign: 'center', marginTop: -6, marginBottom: 8 },
 
     emptyState: { alignItems: 'center', marginTop: 50 },
     emptyText: { color: colors.textTertiary, fontSize: 16 },

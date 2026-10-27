@@ -1,11 +1,11 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { BarChart } from 'react-native-gifted-charts';
 import { IncomeService } from '../features/transactions/services/IncomeService';
 import { ExpenseService } from '../features/transactions/services/ExpenseService';
 import { IncomeSummary, ExpenseSummary } from '../features/transactions/types';
-import { Ionicons } from '@expo/vector-icons';
+import { MonthSelector } from '../components/MonthSelector';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
 
@@ -145,37 +145,6 @@ export const DashboardScreen = () => {
         }, [selectedDate])
     );
 
-    const handlePrevMonth = () => {
-        setSelectedDate(current => {
-            const newDate = new Date(current);
-            newDate.setMonth(newDate.getMonth() - 1);
-            return newDate;
-        });
-    };
-
-    const handleNextMonth = () => {
-        const today = new Date();
-        const current = new Date(selectedDate);
-
-        // Prevent going to future months (simple check based on year/month)
-        if (current.getFullYear() > today.getFullYear() ||
-            (current.getFullYear() === today.getFullYear() && current.getMonth() >= today.getMonth())) {
-            return;
-        }
-
-        setSelectedDate(current => {
-            const newDate = new Date(current);
-            newDate.setMonth(newDate.getMonth() + 1);
-            return newDate;
-        });
-    };
-
-    const isNextDisabled = () => {
-        const today = new Date();
-        return selectedDate.getFullYear() > today.getFullYear() ||
-            (selectedDate.getFullYear() === today.getFullYear() && selectedDate.getMonth() >= today.getMonth());
-    }
-
     const renderBalanceCard = (item: NetBalance, index: number) => {
         const isGold = item.currency_code === 'GOLD';
         let displayAmount = '';
@@ -231,37 +200,13 @@ export const DashboardScreen = () => {
         );
     };
 
-    const selectedMonthName = selectedDate.toLocaleString('tr-TR', { month: 'long', year: 'numeric' });
     const styles = createStyles(colors);
 
     return (
         <View style={styles.container}>
             {/* Header with Month Selector */}
             <View style={styles.header}>
-                <View style={styles.monthSelector}>
-                    <TouchableOpacity
-                        onPress={handlePrevMonth}
-                        style={styles.monthButton}
-                        accessibilityLabel="Önceki ay"
-                    >
-                        <Ionicons name="chevron-back" size={22} color={colors.text} />
-                    </TouchableOpacity>
-
-                    <Text style={styles.headerTitle}>{selectedMonthName}</Text>
-
-                    <TouchableOpacity
-                        onPress={handleNextMonth}
-                        style={[styles.monthButton, isNextDisabled() && styles.monthButtonDisabled]}
-                        disabled={isNextDisabled()}
-                        accessibilityLabel="Sonraki ay"
-                    >
-                        <Ionicons
-                            name="chevron-forward"
-                            size={22}
-                            color={isNextDisabled() ? colors.textTertiary : colors.text}
-                        />
-                    </TouchableOpacity>
-                </View>
+                <MonthSelector value={selectedDate} onChange={setSelectedDate} />
             </View>
 
             {loading ? (
@@ -352,31 +297,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         paddingHorizontal: 20,
         borderBottomWidth: 1,
         borderBottomColor: colors.border,
-    },
-    headerTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        color: colors.text,
-        textAlign: 'center',
-        flex: 1,
-    },
-    monthSelector: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.surfaceMuted,
-        borderRadius: 12,
-        padding: 6,
-    },
-    monthButton: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    monthButtonDisabled: {
-        opacity: 0.5,
     },
     scrollContent: {
         paddingTop: 20,

@@ -97,6 +97,16 @@ const MIGRATIONS: Migration[] = [
             UPDATE categories SET icon = 'card' WHERE id = 'cat_debt' AND icon = 'credit-card';
         `);
     },
+
+    // v3 — Debt payments create income/expense records linked via debt_id
+    // (no FK: a debt can be deleted while its past payments remain).
+    async (db) => {
+        await addColumnIfMissing(db, 'transactions', 'debt_id', 'TEXT');
+        await db.execAsync(`
+            INSERT OR IGNORE INTO categories (id, name, type, icon, color)
+            VALUES ('cat_debt_collection', 'Alacak Tahsilatı', 'INCOME', 'wallet', '#0D9488');
+        `);
+    },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

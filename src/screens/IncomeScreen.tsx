@@ -14,8 +14,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { IncomeService } from '../features/transactions/services/IncomeService';
 import { CategoryService } from '../features/transactions/services/CategoryService';
+import { DebtsService } from '../features/transactions/services/DebtsService';
 import { Category, CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
 import { CategoryPicker } from '../components/CategoryPicker';
+import { MonthSelector } from '../components/MonthSelector';
 import { amountToInput, parseAmount, parseLocalDate, toLocalDateString } from '../core/utils/format';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
@@ -64,15 +66,15 @@ export default function IncomeScreen() {
     const [txDate, setTxDate] = useState<Date>(new Date());
     const [showDatePicker, setShowDatePicker] = useState(false);
 
-    // This month's income records
+    // Income records of the month selected under the form
     const [records, setRecords] = useState<Transaction[]>([]);
     const [listLoading, setListLoading] = useState(false);
+    const [listMonth, setListMonth] = useState<Date>(new Date());
 
     const loadRecords = async () => {
         try {
             setListLoading(true);
-            const now = new Date();
-            const data = await IncomeService.getMonthlyIncomes(now.getFullYear(), now.getMonth() + 1);
+            const data = await IncomeService.getMonthlyIncomes(listMonth.getFullYear(), listMonth.getMonth() + 1);
             setRecords(data);
         } catch (error) {
             console.error('Failed to load incomes', error);
@@ -87,7 +89,7 @@ export default function IncomeScreen() {
             CategoryService.getCategories('INCOME')
                 .then(setCategories)
                 .catch(error => console.error('Failed to load categories', error));
-        }, [])
+        }, [listMonth])
     );
 
     const handleDateChange = (event: DateTimePickerEvent, selectedDate: Date | undefined) => {
@@ -150,6 +152,15 @@ export default function IncomeScreen() {
     };
 
     const startEdit = (item: Transaction) => {
+        if (item.debt_id) {
+            AppAlert.alert(
+                'Otomatik kayıt',
+                'Bu kayıt bir alacak tahsilatından otomatik oluşturuldu. Değiştirmek için Borçlar ekranını kullanın; silerseniz tahsilat geri alınır.',
+                undefined,
+                'info'
+            );
+            return;
+        }
         setEditingId(item.id);
         setAmount(amountToInput(item.amount));
         setCurrency(item.currency_code);
@@ -163,7 +174,9 @@ export default function IncomeScreen() {
     const handleDelete = (item: Transaction) => {
         AppAlert.alert(
             'Kaydı Sil',
-            `${formatTransactionAmount(item)} tutarındaki gelir kaydını silmek istiyor musunuz?`,
+            item.debt_id
+                ? `${formatTransactionAmount(item)} tutarındaki tahsilat geri alınacak ve alacak tekrar açılacak.`
+                : `${formatTransactionAmount(item)} tutarındaki gelir kaydını silmek istiyor musunuz?`,
             [
                 { text: 'İptal', style: 'cancel' },
                 {
@@ -171,7 +184,11 @@ export default function IncomeScreen() {
                     style: 'destructive',
                     onPress: async () => {
                         try {
-                            await IncomeService.deleteIncome(item.id);
+                            if (item.debt_id) {
+                                await DebtsService.revertPayment(item.id);
+                            } else {
+                                await IncomeService.deleteIncome(item.id);
+                            }
                             if (item.id === editingId) resetForm();
                             await loadRecords();
                         } catch (e) {
@@ -258,14 +275,17 @@ export default function IncomeScreen() {
                 )}
             </TouchableOpacity>
 
-            {/* This month's income history */}
+            {/* Income history of the selected month */}
             <View style={styles.historyHeader}>
-                <Text style={styles.historyTitle}>Bu Ayki Gelirler</Text>
+                <Text style={styles.historyTitle}>Gelirler</Text>
                 {listLoading && <ActivityIndicator size="small" color={colors.primary} />}
+            </View>
+            <View style={styles.monthSelector}>
+                <MonthSelector value={listMonth} onChange={setListMonth} />
             </View>
 
             {records.length === 0 ? (
-                <Text style={styles.emptyText}>Bu ay gelir kaydı yok.</Text>
+                <Text style={styles.emptyText}>Bu ay için gelir kaydı yok.</Text>
             ) : (
                 records.map(item => (
                     <TouchableOpacity
@@ -352,6 +372,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         marginTop: 32,
+        marginBottom: 12,
+    },
+    monthSelector: {
         marginBottom: 12,
     },
     historyTitle: {

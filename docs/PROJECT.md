@@ -51,13 +51,14 @@ src/
     SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)
     AppDialog.tsx             AppDialogHost + AppAlert.alert (Alert.alert yerine, temalı)
     CategoryPicker.tsx        Kategori ikon ızgarası (4'lü)
+    MonthSelector.tsx         Önceki/sonraki ay (gelecek kapalı, hep ayın 1'i); Dashboard, Gelir, Gider
   features/transactions/
     options.ts                CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS
     types/index.ts            Transaction, Debt, DTO'lar, CurrencyCode, GoldType
     services/CategoryService.ts getCategories(type) (arşivlenmemiş)
     services/IncomeService.ts add / update / getMonthly (kategori join) / getMonthlySummary / delete (soft)
     services/ExpenseService.ts aynı; update ve delete eski bildirimi iptal eder
-    services/DebtsService.ts  add / update (ödenen korunur) / delete (kalıcı) / getActive / settle / addPayment / getDebtSummary (kullanılmıyor)
+    services/DebtsService.ts  add / update (ödenen korunur) / delete (kalıcı) / getActive / settle + addPayment (gelir/gider kaydı oluşturur) / revertPayment / getDebtSummary (kullanılmıyor)
   navigation/
     RootNavigator.tsx         Stack: "Root" -> TabNavigator
     TabNavigator.tsx          Dashboard, Income, Expense, Debts, Settings
@@ -76,11 +77,13 @@ Para tutarları `REAL`. Tarihler `TEXT`. ID'ler `TEXT` (UUID, `expo-crypto`). `P
 - **currencies**: `code` PK (TRY, USD, EUR, GOLD), `symbol`, `name_tr`, `is_active`
 - **categories**: `id` PK, `name`, `type` (INCOME|EXPENSE), `icon`, `color`, `is_archived`, zaman damgaları
   - Seed: 14 varsayılan (bkz. `DEFAULT_CATEGORIES`); UI: `CategoryPicker` ile zorunlu seçim
-- **transactions**: `id`, `amount`, `currency_code` FK, `gold_type` (gram|ceyrek|yarim|tam|NULL), `category_id` FK, `note`, `date` (YYYY-MM-DD), `type` (INCOME|EXPENSE), `due_date`, `reminder_date`, `notification_id`, `created_at`, `updated_at`, `deleted_at` (soft delete)
+- **transactions**: `id`, `amount`, `currency_code` FK, `gold_type` (gram|ceyrek|yarim|tam|NULL), `category_id` FK, `note`, `date` (YYYY-MM-DD), `type` (INCOME|EXPENSE), `due_date`, `reminder_date`, `notification_id`, `debt_id` (v3, FK'sız), `created_at`, `updated_at`, `deleted_at` (soft delete)
 - **debts**: `id`, `contact_name`, `amount`, `remaining_amount`, `currency_code` FK, `gold_type`, `type` (OWE|RECEIVABLE), `due_date`, `reminder_date`, `notification_id`, `note`, `is_settled`, `settled_at`, zaman damgaları
-  - Ödeme geçmişi tablosu yok; kısmi ödeme yalnızca `remaining_amount`'u düşürür.
+  - Ayrı ödeme tablosu yok; ödemeler `transactions` içinde `debt_id` ile tutulur (v3'ten itibaren).
 
-**Şema sürümü: v2** (`PRAGMA user_version`). v1 taban şema; v2 kategori ikon düzeltmesi.
+**Şema sürümü: v3** (`PRAGMA user_version`). v1 taban şema; v2 kategori ikon düzeltmesi; v3 `transactions.debt_id` + `cat_debt_collection`.
+
+Borç nakit akışı: `DebtsService.addPayment`/`settleDebt` ödenen tutar kadar işlem ekler (OWE -> EXPENSE `cat_debt`, RECEIVABLE -> INCOME `cat_debt_collection`, not: "<kişi> · borç ödemesi/alacak tahsilatı", `debt_id`). `debt_id`'li işlem Gelir/Gider ekranında düzenlenmez; silmek = `revertPayment` (işlem soft-delete + borç `remaining_amount` geri, yeniden açılır).
 
 Varsayılan kategoriler `db.ts` `DEFAULT_CATEGORIES` (sabit id'ler, Ionicons adları); her açılışta `INSERT OR IGNORE`. Kategori **silinmez**, `is_archived = 1` yapılır.
 
@@ -99,5 +102,5 @@ Aylık sorgular `date LIKE 'YYYY-MM%'` ile yapılıyor. Para birimleri arası ç
 - Kullanıcı mesajları `AppAlert.alert` ile (native `Alert` kullanılmaz).
 - Temalı ekran deseni: `const { colors } = useTheme(); const styles = createStyles(colors);` + dosya sonunda `createStyles = (colors: ThemeColors) => StyleSheet.create(...)`.
 - Platform tuzakları: `DateTimePicker` `mode="datetime"` Android'de yok (çöker) -> `pickDateTimeAndroid`. `expo-file-system` eski API'si (`documentDirectory`, `EncodingType`, `read/writeAsStringAsync`) `expo-file-system/legacy`'den import edilir. Hataları gizleyen `as any` kullanma.
-- Hata ayıklama: `adb logcat -d -s ReactNativeJS:V` JS log/hatalarını gösterir (çok adımlı düzenleme sırasında Fast Refresh ara durumlarda `TransformError`/`doesn't exist` loglayabilir; zaman damgasına bak, `tsc` temizse ve ekranda hata yoksa geçicidir); uygulamayı yeniden başlatma: `adb shell am force-stop com.shambaiia.Mizan` + `adb shell monkey -p com.shambaiia.Mizan -c android.intent.category.LAUNCHER 1`.
+- Hata ayıklama: `adb logcat -d -s ReactNativeJS:V` JS log/hatalarını gösterir (çok adımlı düzenleme sırasında Fast Refresh ara durumlarda `TransformError`/`doesn't exist` loglayabilir; zaman damgasına bak, `tsc` temizse ve ekranda hata yoksa geçicidir. Telefon açıkken ara durumda hata ekranı çıkmasın diye düzenleme sırası: önce import/yeni tanım ekle, sonra kullanımı değiştir, eski kodu en son sil); uygulamayı yeniden başlatma: `adb shell am force-stop com.shambaiia.Mizan` + `adb shell monkey -p com.shambaiia.Mizan -c android.intent.category.LAUNCHER 1`.
 - Cihaz doğrulaması: `adb exec-out screencap -p > scratchpad/x.png` ile ekran görüntüsü alınıp okunabilir; telefon kullanıcının elindeyse uygulamayı uzaktan sürmeden önce sor.

@@ -14,8 +14,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { ExpenseService } from '../features/transactions/services/ExpenseService';
 import { CategoryService } from '../features/transactions/services/CategoryService';
+import { DebtsService } from '../features/transactions/services/DebtsService';
 import { Category, CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
 import { CategoryPicker } from '../components/CategoryPicker';
+import { MonthSelector } from '../components/MonthSelector';
 import { NotificationService } from '../core/services/NotificationService';
 import { amountToInput, parseAmount, parseLocalDate, toLocalDateString } from '../core/utils/format';
 import { pickDateTimeAndroid } from '../core/utils/pickDateTime';
@@ -70,15 +72,15 @@ export default function ExpenseScreen() {
     const [dueDate, setDueDate] = useState<Date | null>(null);
     const [reminderDate, setReminderDate] = useState<Date | null>(null);
 
-    // This month's expense records
+    // Expense records of the month selected under the form
     const [records, setRecords] = useState<Transaction[]>([]);
     const [listLoading, setListLoading] = useState(false);
+    const [listMonth, setListMonth] = useState<Date>(new Date());
 
     const loadRecords = async () => {
         try {
             setListLoading(true);
-            const now = new Date();
-            const data = await ExpenseService.getMonthlyExpenses(now.getFullYear(), now.getMonth() + 1);
+            const data = await ExpenseService.getMonthlyExpenses(listMonth.getFullYear(), listMonth.getMonth() + 1);
             setRecords(data);
         } catch (error) {
             console.error('Failed to load expenses', error);
@@ -93,7 +95,7 @@ export default function ExpenseScreen() {
             CategoryService.getCategories('EXPENSE')
                 .then(setCategories)
                 .catch(error => console.error('Failed to load categories', error));
-        }, [])
+        }, [listMonth])
     );
 
     const scheduleReminderIfNeeded = async (description: string): Promise<string | undefined> => {
@@ -176,6 +178,15 @@ export default function ExpenseScreen() {
     };
 
     const startEdit = (item: Transaction) => {
+        if (item.debt_id) {
+            AppAlert.alert(
+                'Otomatik kayıt',
+                'Bu kayıt bir borç ödemesinden otomatik oluşturuldu. Değiştirmek için Borçlar ekranını kullanın; silerseniz ödeme geri alınır.',
+                undefined,
+                'info'
+            );
+            return;
+        }
         const reminder = item.reminder_date ? new Date(item.reminder_date) : null;
         setEditingId(item.id);
         setAmount(amountToInput(item.amount));
@@ -231,7 +242,9 @@ export default function ExpenseScreen() {
     const handleDelete = (item: Transaction) => {
         AppAlert.alert(
             'Kaydı Sil',
-            `${formatTransactionAmount(item)} tutarındaki gider kaydını silmek istiyor musunuz?`,
+            item.debt_id
+                ? `${formatTransactionAmount(item)} tutarındaki borç ödemesi geri alınacak ve borç tekrar açılacak.`
+                : `${formatTransactionAmount(item)} tutarındaki gider kaydını silmek istiyor musunuz?`,
             [
                 { text: 'İptal', style: 'cancel' },
                 {
@@ -239,7 +252,11 @@ export default function ExpenseScreen() {
                     style: 'destructive',
                     onPress: async () => {
                         try {
-                            await ExpenseService.deleteExpense(item.id);
+                            if (item.debt_id) {
+                                await DebtsService.revertPayment(item.id);
+                            } else {
+                                await ExpenseService.deleteExpense(item.id);
+                            }
                             if (item.id === editingId) resetForm();
                             await loadRecords();
                         } catch (e) {
@@ -390,14 +407,17 @@ export default function ExpenseScreen() {
                 )}
             </TouchableOpacity>
 
-            {/* This month's expense history */}
+            {/* Expense history of the selected month */}
             <View style={styles.historyHeader}>
-                <Text style={styles.historyTitle}>Bu Ayki Giderler</Text>
+                <Text style={styles.historyTitle}>Giderler</Text>
                 {listLoading && <ActivityIndicator size="small" color={colors.expense} />}
+            </View>
+            <View style={styles.monthSelector}>
+                <MonthSelector value={listMonth} onChange={setListMonth} />
             </View>
 
             {records.length === 0 ? (
-                <Text style={styles.emptyText}>Bu ay gider kaydı yok.</Text>
+                <Text style={styles.emptyText}>Bu ay için gider kaydı yok.</Text>
             ) : (
                 records.map(item => (
                     <TouchableOpacity
@@ -493,6 +513,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         marginTop: 32,
+        marginBottom: 12,
+    },
+    monthSelector: {
         marginBottom: 12,
     },
     historyTitle: {

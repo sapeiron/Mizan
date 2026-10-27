@@ -14,6 +14,8 @@ export interface Transaction {
     due_date?: string | null;
     reminder_date?: string | null;
     notification_id?: string | null;
+    // Set when the record was created by a debt payment/collection
+    debt_id?: string | null;
     created_at: string;
     updated_at: string;
     deleted_at: string | null;

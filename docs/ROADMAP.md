@@ -34,7 +34,8 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [ ] Kategori yönetimi (ekle/arşivle) — Ayarlar altında
 - [x] Kayıt düzenleme: gelir, gider (FEAT-05) — 2026-10-27
 - [x] Borç düzenleme + silme (FEAT-05 kalanı), vade/hatırlatma temizleme (BUG-18) — 2026-10-27
-- [ ] Listede ay seçimi (BUG-10)
+- [x] Listede ay seçimi (BUG-10) — 2026-10-27, `MonthSelector` (+ BUG-19)
+- [x] Borç ödemesi -> otomatik gelir/gider kaydı (FEAT-06 kısmi, kullanıcı isteği) — 2026-10-27, şema v3
 
 ## Faz 4 — Hesaplar
 - [ ] `accounts` tablosu (ad, tür: banka/nakit/kredi kartı, para birimi, açılış bakiyesi; kartta limit, hesap kesim ve son ödeme günü)

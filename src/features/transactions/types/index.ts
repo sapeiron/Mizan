@@ -18,6 +18,8 @@ export interface Transaction {
     debt_id?: string | null;
     // Account the money moved in/out of (optional)
     account_id?: string | null;
+    // Joined from accounts in list queries
+    account_name?: string | null;
     created_at: string;
     updated_at: string;
     deleted_at: string | null;
@@ -45,6 +47,8 @@ export interface CreateIncomeDTO {
     due_date?: string;
     reminder_date?: string;
     notification_id?: string;
+    // Must have the same currency as the transaction
+    account_id?: string | null;
 }
 
 

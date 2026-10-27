@@ -12,14 +12,14 @@ const TABLE_NAME = 'debts';
  * collecting what I'm owed is income. Linked back via debt_id.
  * Must run inside the caller's transaction.
  */
-const insertPaymentTransaction = async (debt: Debt, amount: number) => {
+const insertPaymentTransaction = async (debt: Debt, amount: number, accountId: string | null = null) => {
     const db = getDB();
     const isOwe = debt.type === 'OWE';
     await db.runAsync(
         `
     INSERT INTO transactions
-      (id, amount, currency_code, gold_type, category_id, note, date, type, debt_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, amount, currency_code, gold_type, category_id, note, date, type, debt_id, account_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
         [
             Crypto.randomUUID(),
@@ -31,6 +31,7 @@ const insertPaymentTransaction = async (debt: Debt, amount: number) => {
             toLocalDateString(new Date()),
             isOwe ? 'EXPENSE' : 'INCOME',
             debt.id,
+            accountId,
         ]
     );
 };
@@ -157,47 +158,13 @@ export const DebtsService = {
     },
 
     /**
-     * Marks a debt as fully settled. The still-remaining amount is recorded
-     * as an expense (OWE) or income (RECEIVABLE) in the same transaction.
-     */
-    settleDebt: async (id: string): Promise<void> => {
-        const db = getDB();
-        const now = new Date().toISOString();
-
-        const debt = await db.getFirstAsync<Debt>(`SELECT * FROM ${TABLE_NAME} WHERE id = ?`, [id]);
-        if (!debt) {
-            throw new Error('Kayıt bulunamadı.');
-        }
-
-        if (debt.notification_id) {
-            await NotificationService.cancelNotification(debt.notification_id);
-        }
-
-        await db.withTransactionAsync(async () => {
-            if (debt.remaining_amount > 0) {
-                await insertPaymentTransaction(debt, debt.remaining_amount);
-            }
-            await db.runAsync(
-                `
-          UPDATE ${TABLE_NAME}
-          SET is_settled = 1,
-              remaining_amount = 0,
-              settled_at = ?,
-              updated_at = ?
-          WHERE id = ?
-          `,
-                [now, now, id]
-            );
-        });
-    },
-
-    /**
-     * Records a (partial) payment against a debt, reducing remaining_amount,
+     * Records a (partial or full) payment against a debt, reducing remaining_amount,
      * and records it as an expense (OWE) or income (RECEIVABLE).
      * If the remaining amount reaches zero, the debt is fully settled and any
      * pending reminder notification is cancelled.
+     * accountId: account the money left / arrived in (same currency as the debt).
      */
-    addPayment: async (id: string, amount: number): Promise<void> => {
+    addPayment: async (id: string, amount: number, accountId: string | null = null): Promise<void> => {
         const db = getDB();
 
         if (amount <= 0) {
@@ -223,7 +190,7 @@ export const DebtsService = {
         }
 
         await db.withTransactionAsync(async () => {
-            await insertPaymentTransaction(debt, amount);
+            await insertPaymentTransaction(debt, amount, accountId);
 
             if (newRemaining <= 0) {
                 await db.runAsync(
@@ -252,7 +219,7 @@ export const DebtsService = {
     },
 
     /**
-     * Undoes a payment created by addPayment/settleDebt: soft-deletes the
+     * Undoes a payment created by addPayment: soft-deletes the
      * income/expense record and adds its amount back to the debt (reopening
      * it if it was settled). If the debt was deleted, only the record is removed.
      */

@@ -2,6 +2,16 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-28 — Faz 4b-1: İşlemlerde ve borç ödemesinde hesap
+
+- **Ne:**
+  - `CreateIncomeDTO.account_id`; `IncomeService`/`ExpenseService` add+update `account_id` yazar; `TransactionService` `accounts` join (`account_name`).
+  - Yeni `components/AccountPicker.tsx` (mevcut klasör; Metro yeni-klasör sorunu yaşanmasın diye).
+  - `TransactionForm`: "Hangi hesaptan/hesaba?" seçici (Hesapsız + hesaplar); hesap seçilince para birimi hesabınki olur ve kilitlenir; altında hesap yok; arşivli hesabın eski işlemi düzenlenebilir.
+  - `TransactionsScreen` meta satırında hesap adı.
+  - Borçlar: `addPayment(id, amount, accountId)`; ödeme modalı başlığı "Ödeme Yap"/"Tahsilat Al", aynı para birimindeki hesaplardan seçim; "Ödendi İşaretle/Tahsil Et" modalı kalan tutarla açar. `handleSettle` ve kullanılmayan `DebtsService.settleDebt` kaldırıldı.
+- **Doğrulama:** `tsc` temiz; cihazda yeni hata yok. Akış kullanıcı testi bekliyor.
+
 ## 2026-10-27 — Faz 4a: Hesaplar ve Varlıklar sekmesi
 
 - **Ne:**

@@ -25,6 +25,9 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { ThemeColors } from '../../../core/theme/colors';
 import { SegmentedControl, SegmentOption } from '../../../components/SegmentedControl';
 import { CategoryPicker } from '../../../components/CategoryPicker';
+import { AccountPicker } from '../../../components/AccountPicker';
+import { AccountService } from '../../accounts/services/AccountService';
+import { Account } from '../types';
 import { AppAlert } from '../../../components/AppDialog';
 
 const TYPE_OPTIONS: SegmentOption<TransactionType>[] = [
@@ -64,6 +67,23 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
     const [showDuePicker, setShowDuePicker] = useState(false);
     const [showReminderPicker, setShowReminderPicker] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [accounts, setAccounts] = useState<Account[]>([]);
+    const [accountId, setAccountId] = useState<string | null>(null);
+
+    // Accounts to choose from; an archived account of the edited record stays selectable
+    useEffect(() => {
+        if (!visible) return;
+        const load = async () => {
+            const active = await AccountService.getAccounts();
+            const editedId = editing?.account_id;
+            if (editedId && !active.some(a => a.id === editedId)) {
+                const archived = await AccountService.getAccount(editedId);
+                if (archived) active.push(archived);
+            }
+            setAccounts(active);
+        };
+        load().catch(error => console.error('Failed to load accounts', error));
+    }, [visible, editing]);
 
     // Fill the form each time it opens
     useEffect(() => {
@@ -80,7 +100,9 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
             setDueDate(editing.due_date ? new Date(editing.due_date) : null);
             // A reminder that already fired is dropped, otherwise saving would be blocked
             setReminderDate(reminder && reminder.getTime() > Date.now() ? reminder : null);
+            setAccountId(editing.account_id ?? null);
         } else {
+            setAccountId(null);
             setType(initialType);
             setAmount('');
             setCurrency('TRY');
@@ -181,6 +203,8 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
                 category_id: categoryId,
                 date: toLocalDateString(txDate),
                 note: note || undefined,
+                // Gold is not held in accounts
+                account_id: currency === 'GOLD' ? null : accountId,
             };
 
             if (isExpense) {
@@ -250,8 +274,30 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
                         placeholderTextColor={colors.textTertiary}
                     />
 
+                    {accounts.length > 0 && (
+                        <>
+                            <Text style={styles.label}>{isExpense ? 'Hangi hesaptan?' : 'Hangi hesaba?'}</Text>
+                            <AccountPicker
+                                accounts={accounts}
+                                value={accountId}
+                                noneLabel="Hesapsız"
+                                onChange={account => {
+                                    setAccountId(account?.id ?? null);
+                                    // A record has the currency of its account
+                                    if (account) setCurrency(account.currency_code);
+                                }}
+                            />
+                        </>
+                    )}
+
                     <Text style={styles.label}>Para Birimi</Text>
-                    <SegmentedControl options={CURRENCY_OPTIONS} value={currency} onChange={setCurrency} />
+                    {accountId ? (
+                        <Text style={styles.readonly}>
+                            {CURRENCY_OPTIONS.find(o => o.value === currency)?.label} · hesabın para birimi
+                        </Text>
+                    ) : (
+                        <SegmentedControl options={CURRENCY_OPTIONS} value={currency} onChange={setCurrency} />
+                    )}
 
                     {currency === 'GOLD' && (
                         <>
@@ -418,6 +464,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         borderRadius: 10,
         padding: 12,
         fontSize: 16,
+    },
+    readonly: {
+        fontSize: 14,
+        color: colors.textTertiary,
+        paddingVertical: 4,
     },
     noteInput: {
         height: 80,

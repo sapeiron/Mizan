@@ -27,8 +27,8 @@ export const ExpenseService = {
         await db.runAsync(
             `
       INSERT INTO ${TABLE_NAME}
-        (id, amount, currency_code, gold_type, category_id, note, date, type, due_date, reminder_date, notification_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, amount, currency_code, gold_type, category_id, note, date, type, due_date, reminder_date, notification_id, account_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
             [
                 id,
@@ -41,7 +41,8 @@ export const ExpenseService = {
                 type,
                 data.due_date ?? null,
                 data.reminder_date ?? null,
-                data.notification_id ?? null
+                data.notification_id ?? null,
+                data.account_id ?? null
             ]
         );
 
@@ -72,7 +73,7 @@ export const ExpenseService = {
             `
       UPDATE ${TABLE_NAME}
       SET amount = ?, currency_code = ?, gold_type = ?, category_id = ?, note = ?, date = ?,
-          due_date = ?, reminder_date = ?, notification_id = ?, updated_at = datetime('now')
+          due_date = ?, reminder_date = ?, notification_id = ?, account_id = ?, updated_at = datetime('now')
       WHERE id = ? AND type = 'EXPENSE'
       `,
             [
@@ -85,6 +86,7 @@ export const ExpenseService = {
                 data.due_date ?? null,
                 data.reminder_date ?? null,
                 data.notification_id ?? null,
+                data.account_id ?? null,
                 id,
             ]
         );

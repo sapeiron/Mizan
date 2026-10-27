@@ -53,6 +53,7 @@ src/
     SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)
     AppDialog.tsx             AppDialogHost + AppAlert.alert (Alert.alert yerine, temalı)
     CategoryPicker.tsx        Kategori ikon ızgarası (4'lü)
+    AccountPicker.tsx         Yatay kaydırmalı hesap çipleri (+ isteğe bağlı "Hesapsız"); işlem formu, borç ödemesi
     MonthSelector.tsx         Önceki/sonraki ay (gelecek kapalı, hep ayın 1'i); Dashboard, Gelir, Gider
   features/accounts/
     services/AccountService.ts      getAccounts/getAccount (bakiye hesaplı), add, update (bakiye düzeltme), archive
@@ -65,7 +66,7 @@ src/
     services/CategoryService.ts getCategories(type) (arşivlenmemiş)
     services/IncomeService.ts add / update / getMonthly (kategori join) / getMonthlySummary / delete (soft)
     services/ExpenseService.ts aynı; update ve delete eski bildirimi iptal eder
-    services/DebtsService.ts  add / update (ödenen korunur) / delete (kalıcı) / getActive / settle + addPayment (gelir/gider kaydı oluşturur) / revertPayment / getDebtSummary (kullanılmıyor)
+    services/DebtsService.ts  add / update (ödenen korunur) / delete (kalıcı) / getActive / addPayment (gelir/gider kaydı, isteğe bağlı hesap) / revertPayment / getDebtSummary
   navigation/
     RootNavigator.tsx         Stack: "Root" -> TabNavigator
     TabNavigator.tsx          Dashboard, Transactions, Assets, Debts, Settings (K5)
@@ -92,9 +93,11 @@ Para tutarları `REAL`. Tarihler `TEXT`. ID'ler `TEXT` (UUID, `expo-crypto`). `P
 
 **Şema sürümü: v4** (`PRAGMA user_version`). v1 taban şema; v2 kategori ikon düzeltmesi; v3 `transactions.debt_id` + `cat_debt_collection`; v4 `accounts`, `transfers`, `transactions.account_id`.
 
+İşlem-hesap kuralı: hesaplı işlemin para birimi = hesabın para birimi (formda hesap seçilince para birimi kilitlenir); altın işlemleri hesapsız (`account_id` NULL). Arşivlenmiş hesabın eski işlemi düzenlenirken o hesap seçici listesine eklenir.
+
 Hesap bakiyesi **saklanmaz**, hesaplanır (`AccountService` `BALANCE_SQL`): `opening_balance + Σgelir − Σgider + Σtransfer giriş(to_amount) − Σtransfer çıkış(amount)`, silinmişler hariç. Kredi kartı borcu = negatif bakiye (UI pozitif "borç" gösterir). Bakiye düzeltme = `opening_balance`'ı farkla kaydırma. Hesaplar silinmez, arşivlenir.
 
-Borç nakit akışı: `DebtsService.addPayment`/`settleDebt` ödenen tutar kadar işlem ekler (OWE -> EXPENSE `cat_debt`, RECEIVABLE -> INCOME `cat_debt_collection`, not: "<kişi> · borç ödemesi/alacak tahsilatı", `debt_id`). `debt_id`'li işlem Gelir/Gider ekranında düzenlenmez; silmek = `revertPayment` (işlem soft-delete + borç `remaining_amount` geri, yeniden açılır).
+Borç nakit akışı: `DebtsService.addPayment(id, amount, accountId?)` ödenen tutar kadar işlem ekler; kalanın tamamı girilirse borç kapanır ("Ödendi İşaretle/Tahsil Et" ödeme modalını kalanla dolu açar; ayrı `settleDebt` yok) (OWE -> EXPENSE `cat_debt`, RECEIVABLE -> INCOME `cat_debt_collection`, not: "<kişi> · borç ödemesi/alacak tahsilatı", `debt_id`). `debt_id`'li işlem Gelir/Gider ekranında düzenlenmez; silmek = `revertPayment` (işlem soft-delete + borç `remaining_amount` geri, yeniden açılır).
 
 Varsayılan kategoriler `db.ts` `DEFAULT_CATEGORIES` (sabit id'ler, Ionicons adları); her açılışta `INSERT OR IGNORE`. Kategori **silinmez**, `is_archived = 1` yapılır.
 

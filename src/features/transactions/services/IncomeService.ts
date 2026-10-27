@@ -23,8 +23,8 @@ export const IncomeService = {
     await db.runAsync(
       `
       INSERT INTO ${TABLE_NAME}
-        (id, amount, currency_code, gold_type, category_id, note, date, type)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        (id, amount, currency_code, gold_type, category_id, note, date, type, account_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         id,
@@ -35,6 +35,7 @@ export const IncomeService = {
         data.note ?? null,
         data.date,
         type,
+        data.account_id ?? null,
       ]
     );
 
@@ -55,7 +56,7 @@ export const IncomeService = {
       `
       UPDATE ${TABLE_NAME}
       SET amount = ?, currency_code = ?, gold_type = ?, category_id = ?, note = ?, date = ?,
-          updated_at = datetime('now')
+          account_id = ?, updated_at = datetime('now')
       WHERE id = ? AND type = 'INCOME'
       `,
       [
@@ -65,6 +66,7 @@ export const IncomeService = {
         data.category_id,
         data.note ?? null,
         data.date,
+        data.account_id ?? null,
         id,
       ]
     );

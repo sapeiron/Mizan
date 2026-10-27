@@ -141,6 +141,7 @@ export default function TransactionsScreen() {
                     </Text>
                     <Text style={styles.recordMeta} numberOfLines={1}>
                         {item.category_name ? `${item.category_name} · ` : ''}
+                        {item.account_name ? `${item.account_name} · ` : ''}
                         {new Date(item.date).toLocaleDateString('tr-TR')}
                         {item.note ? ` · ${item.note}` : ''}
                     </Text>

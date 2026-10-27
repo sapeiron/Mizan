@@ -42,15 +42,17 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [x] "Varlıklar" sekmesi (Faz 4a ile)
 
 ## Faz 4 — Hesaplar
-### 4a ✅ kod tamam (2026-10-27), cihaz testi bekliyor
+### 4a ✅ (2026-10-27)
 - [x] Migration v4: `accounts`, `transfers`, `transactions.account_id` (+ index)
 - [x] `AccountService` (hesaplanan bakiye, bakiye düzeltme, arşiv), `AccountForm`, `AssetsScreen`, Varlıklar sekmesi
 - [x] Yedek dışa/içe aktarma ve "Tüm verileri sil" yeni tabloları kapsıyor (eski yedekler hesapsız içe aktarılır)
-### 4b
-- [ ] İşlem formunda hesap seçimi (hesap seçilince para birimi hesabınki olur; altın işlemleri hesapsız)
-- [ ] Hesaplar arası transfer (farklı para biriminde iki tutar)
-- [ ] Hesap detayı: hareketler (işlemler + transferler)
-- [ ] Borç ödemesinde hesap seçimi (FEAT-01 tamamlanır)
+### 4b-1 ✅ (2026-10-28, kullanıcı doğruladı)
+- [x] İşlem formunda hesap seçimi (hesap seçilince para birimi hesabınki olur; altın işlemleri hesapsız)
+- [x] İşlemler listesinde hesap adı
+- [x] Borç ödemesinde hesap seçimi; "Ödendi/Tahsil Et" artık kalanla dolu ödeme modalı (`settleDebt` kaldırıldı)
+### 4b-2
+- [ ] Hesaplar arası transfer (farklı para biriminde iki tutar; kart borcu ödeme = bankadan karta transfer)
+- [ ] Hesap detayı: hareketler (işlemler + transferler), transfer silme
 
 ## Faz 5 — Yatırımlar (kapsam kesinleşti, bkz. Kararlar K2, K3)
 - [ ] Varlık türleri: **altın** (gram, çeyrek, yarım, tam), **gümüş** (gram), **döviz** (USD, EUR; liste genişletilebilir). Hisse/fon/kripto/mevduat kapsam dışı.

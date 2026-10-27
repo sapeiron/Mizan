@@ -16,6 +16,9 @@ import { DebtsService } from '../features/transactions/services/DebtsService';
 import { Debt, CurrencyCode, GoldType, DebtType } from '../features/transactions/types';
 import { NotificationService } from '../core/services/NotificationService';
 import { Ionicons } from '@expo/vector-icons';
+import { AccountPicker } from '../components/AccountPicker';
+import { AccountService } from '../features/accounts/services/AccountService';
+import { Account } from '../features/transactions/types';
 import { amountToInput, parseAmount } from '../core/utils/format';
 import { pickDateTimeAndroid } from '../core/utils/pickDateTime';
 import { useTheme } from '../core/theme/ThemeContext';
@@ -66,6 +69,9 @@ export default function DebtsScreen() {
     const [selectedDebt, setSelectedDebt] = useState<Debt | null>(null);
     const [paymentAmount, setPaymentAmount] = useState('');
     const [payingLoading, setPayingLoading] = useState(false);
+    // Accounts in the debt's currency, and the one the money moves through
+    const [paymentAccounts, setPaymentAccounts] = useState<Account[]>([]);
+    const [paymentAccountId, setPaymentAccountId] = useState<string | null>(null);
 
 
     const fetchDebts = async () => {
@@ -239,34 +245,20 @@ export default function DebtsScreen() {
         );
     };
 
-    const handleSettle = async (debt: Debt) => {
-        const isOwe = debt.type === 'OWE';
-        AppAlert.alert(
-            isOwe ? 'Ödendi olarak işaretle' : 'Tahsil edildi olarak işaretle',
-            `"${debt.contact_name}" kaydı kapanacak. Kalan ${formatDebtAmount(debt.remaining_amount, debt)} ` +
-                `${isOwe ? 'gider' : 'gelir'} olarak kaydedilecek.`,
-            [
-                { text: 'İptal', style: 'cancel' },
-                {
-                    text: 'Tamamla',
-                    onPress: async () => {
-                        try {
-                            await DebtsService.settleDebt(debt.id);
-                            fetchDebts();
-                        } catch (e) {
-                            AppAlert.alert('Hata', 'İşlem başarısız oldu.', undefined, 'error');
-                        }
-                    }
-                }
-            ],
-            'info'
-        );
-    };
-
-    const openPaymentModal = (debt: Debt) => {
+    /**
+     * Opens the payment modal. With `full`, the amount is prefilled with the
+     * remaining amount, which settles the debt (replaces the old confirm-only flow
+     * so the account can be chosen).
+     */
+    const openPaymentModal = (debt: Debt, full = false) => {
         setSelectedDebt(debt);
-        setPaymentAmount('');
+        setPaymentAmount(full ? amountToInput(debt.remaining_amount) : '');
+        setPaymentAccountId(null);
+        setPaymentAccounts([]);
         setPaymentModalVisible(true);
+        AccountService.getAccounts()
+            .then(all => setPaymentAccounts(all.filter(a => a.currency_code === debt.currency_code)))
+            .catch(error => console.error('Failed to load accounts', error));
     };
 
     const handlePartialPayment = async () => {
@@ -284,7 +276,7 @@ export default function DebtsScreen() {
 
         try {
             setPayingLoading(true);
-            await DebtsService.addPayment(selectedDebt.id, value);
+            await DebtsService.addPayment(selectedDebt.id, value, paymentAccountId);
             setPaymentModalVisible(false);
             setSelectedDebt(null);
             setPaymentAmount('');
@@ -355,7 +347,7 @@ export default function DebtsScreen() {
                         </TouchableOpacity>
                         <TouchableOpacity
                             style={styles.settleButton}
-                            onPress={() => handleSettle(item)}
+                            onPress={() => openPaymentModal(item, true)}
                         >
                             <Text style={styles.settleButtonText}>
                                 {activeTab === 'OWE' ? 'Ödendi İşaretle' : 'Tahsil Et'}
@@ -566,7 +558,9 @@ export default function DebtsScreen() {
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
-                        <Text style={styles.modalTitle}>Ödeme Ekle</Text>
+                        <Text style={styles.modalTitle}>
+                            {selectedDebt?.type === 'RECEIVABLE' ? 'Tahsilat Al' : 'Ödeme Yap'}
+                        </Text>
 
                         {selectedDebt && (
                             <>
@@ -574,12 +568,26 @@ export default function DebtsScreen() {
                                     {selectedDebt.contact_name} · Kalan: {formatDebtAmount(selectedDebt.remaining_amount, selectedDebt)}
                                 </Text>
                                 <Text style={styles.paymentHint}>
-                                    Ödeme otomatik olarak {selectedDebt.type === 'OWE' ? 'gider' : 'gelir'} kaydına da işlenir.
+                                    Tutar otomatik olarak {selectedDebt.type === 'OWE' ? 'gider' : 'gelir'} kaydına da işlenir. Kalanın tamamı girilirse kayıt kapanır.
                                 </Text>
                             </>
                         )}
 
-                        <Text style={styles.label}>Ödenen Tutar</Text>
+                        {paymentAccounts.length > 0 && (
+                            <>
+                                <Text style={styles.label}>
+                                    {selectedDebt?.type === 'RECEIVABLE' ? 'Hangi hesaba?' : 'Hangi hesaptan?'}
+                                </Text>
+                                <AccountPicker
+                                    accounts={paymentAccounts}
+                                    value={paymentAccountId}
+                                    noneLabel="Hesapsız"
+                                    onChange={account => setPaymentAccountId(account?.id ?? null)}
+                                />
+                            </>
+                        )}
+
+                        <Text style={styles.label}>Tutar</Text>
                         <TextInput
                             style={styles.input}
                             value={paymentAmount}
@@ -595,7 +603,7 @@ export default function DebtsScreen() {
                                 <Text style={styles.cancelButtonText}>İptal</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.saveButton} onPress={handlePartialPayment} disabled={payingLoading}>
-                                {payingLoading ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.saveButtonText}>Öde</Text>}
+                                {payingLoading ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.saveButtonText}>{selectedDebt?.type === 'RECEIVABLE' ? 'Tahsil Et' : 'Öde'}</Text>}
                             </TouchableOpacity>
                         </View>
                     </View>

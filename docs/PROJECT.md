@@ -1,0 +1,81 @@
+# Mizan — Proje Haritası
+
+> Son doğrulama: 2026-10-27 (tüm kaynak dosyalar okundu, `tsc --noEmit` temiz)
+
+## Vizyon
+
+Sahibinin kendi bütçesini yönettiği kişisel mobil uygulama. Hedef görünüm:
+- Hesaplardaki para (banka, nakit, kredi kartı) — **henüz yok**
+- Yatırımlar: yalnızca altın, gümüş, döviz; güncel değer ücretsiz API'den — **kısmen**: yalnızca işlemlerde para birimi olarak altın/döviz var, gümüş ve fiyat yok
+- Borçlar / alacaklar — **var** (kısmi ödeme dahil)
+- Taksitler: yalnızca kredi kartı taksitleri — **yok** (gider kaydında yalnızca vade + hatırlatma alanı var)
+- Gelir / gider takibi ve aylık özet — **var**
+
+## Stack
+
+| Alan | Seçim |
+|---|---|
+| Framework | Expo SDK 54, React Native 0.81.5, React 19.1, New Architecture açık |
+| Dil | TypeScript 5.9 (strict ayarı: `tsconfig.json`'a bak) |
+| Veri | `expo-sqlite` (sync open, async sorgular), dosya: `mizan.db` |
+| Navigasyon | React Navigation 7: native-stack (Root) > bottom-tabs (5 sekme) |
+| Grafik | `react-native-gifted-charts` (+ `react-native-svg`) |
+| Bildirim | `expo-notifications` — yalnızca local, push yok |
+| Yedek | `expo-file-system` + `expo-sharing` + `expo-document-picker` (JSON) |
+| Tema | Kendi `ThemeContext`'i + `AsyncStorage` (`APP_THEME` anahtarı) |
+| İkon | `@expo/vector-icons` (Ionicons) |
+| Kullanılmayan bağımlılık | `react-native-linear-gradient` (hiçbir yerde import edilmiyor) |
+
+Çalıştırma: `npx expo run:android` (native build, fiziksel cihaz: Samsung Galaxy S23 `SM_S911B`, USB). `adb` PATH'te değil: `$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe`. Git: çalışma dalı `dev`, kararlı dal `main`. `android/` ve `ios/` gitignore'da (prebuild ile üretilir). Paket adı: `com.shambaiia.Mizan`. EAS projectId `app.json`'da.
+
+## Dosya haritası
+
+```
+App.tsx                       DB init, bildirim izni, bildirime tıklama -> navigate, ThemeProvider
+index.ts                      registerRootComponent
+src/
+  core/
+    database/db.ts            Şema (CREATE IF NOT EXISTS), naive ALTER migration, seed, clearAllData, getDB
+    services/BackupService.ts JSON dışa/içe aktarma (içe aktarma tüm tabloları siler)
+    services/NotificationService.ts  local bildirim kanal/izin/planlama/iptal
+    theme/colors.ts           lightColors / darkColors (yalnızca Dashboard kullanıyor)
+    theme/ThemeContext.tsx    light | dark | system
+  features/transactions/
+    types/index.ts            Transaction, Debt, DTO'lar, CurrencyCode, GoldType
+    services/IncomeService.ts add / getMonthly / getMonthlySummary / delete (soft)
+    services/ExpenseService.ts aynı + bildirim iptali
+    services/DebtsService.ts  add / getActive / settle / addPayment / getDebtSummary (kullanılmıyor)
+  navigation/
+    RootNavigator.tsx         Stack: "Root" -> TabNavigator
+    TabNavigator.tsx          Dashboard, Income, Expense, Debts, Settings
+  screens/
+    DashboardScreen.tsx       Ay seçici, TRY bar grafik, aylık net, gelir/gider özet kartları (temalı)
+    IncomeScreen.tsx          Form + bu ayın gelir listesi + silme (temasız, sabit renk)
+    ExpenseScreen.tsx         Form + vade/hatırlatma + bu ayın listesi + silme (temasız)
+    DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekleme modalı, kısmi ödeme modalı (temasız)
+    SettingsScreen.tsx        Tema seçimi, yedek dışa/içe aktar, tüm veriyi sil (temasız)
+```
+
+## Veri modeli (SQLite)
+
+Para tutarları `REAL`. Tarihler `TEXT`. ID'ler `TEXT` (UUID, `expo-crypto`). `PRAGMA foreign_keys = ON`.
+
+- **currencies**: `code` PK (TRY, USD, EUR, GOLD), `symbol`, `name_tr`, `is_active`
+- **categories**: `id` PK, `name`, `type` (INCOME|EXPENSE), `icon`, `color`, `is_archived`, zaman damgaları
+  - Seed: `cat_salary`, `cat_gift` (gelir); `cat_market`, `cat_bills`, `cat_rent`, `cat_transport`, `cat_debt` (gider)
+  - UI'da kategori seçimi **yok**: gelir hep `cat_salary`, gider hep `cat_market`
+- **transactions**: `id`, `amount`, `currency_code` FK, `gold_type` (gram|ceyrek|yarim|tam|NULL), `category_id` FK, `note`, `date` (YYYY-MM-DD), `type` (INCOME|EXPENSE), `due_date`, `reminder_date`, `notification_id`, `created_at`, `updated_at`, `deleted_at` (soft delete)
+- **debts**: `id`, `contact_name`, `amount`, `remaining_amount`, `currency_code` FK, `gold_type`, `type` (OWE|RECEIVABLE), `due_date`, `reminder_date`, `notification_id`, `note`, `is_settled`, `settled_at`, zaman damgaları
+  - Ödeme geçmişi tablosu yok; kısmi ödeme yalnızca `remaining_amount`'u düşürür.
+
+Migration: `initDatabase` içinde `ALTER TABLE ... ADD COLUMN` try/catch ile. Sürümleme (`PRAGMA user_version`) yok.
+
+Aylık sorgular `date LIKE 'YYYY-MM%'` ile yapılıyor. Para birimleri arası çevrim yok; özetler `(currency_code, gold_type)` bazında gruplanıyor.
+
+## Mimari notlar / konvansiyonlar
+
+- Servisler düz obje (`XService = { fn: async () => ... }`), her fonksiyon `getDB()` çağırır.
+- Ekranlar veriyi `useFocusEffect` ile her odaklanmada yeniden yükler; global state yok.
+- Ekranlar arasında `CURRENCY_SYMBOLS`, `GOLD_LABELS`, tutar formatlama kopyalanmış (4 dosya, küçük farklarla).
+- Bildirime tıklayınca `data.screen` ile `navigationRef.navigate` çağrılır.
+- Kullanıcı mesajları `Alert.alert` ile.

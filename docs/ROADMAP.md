@@ -1,0 +1,68 @@
+# Yol Haritası
+
+> Her faz bağımsız olarak çalışır halde bitirilir ve `tsc --noEmit` + cihazda manuel kontrol ile doğrulanır.
+> Sıra, önce mevcut verinin doğruluğu, sonra görünüm, sonra yeni özellikler mantığıyla kuruldu.
+
+## Faz 0 — Hafıza ve başlangıç ✅ (2026-10-27)
+- [x] Tüm kod okundu, `docs/` hafıza dosyaları ve `CLAUDE.md` oluşturuldu
+- [x] Commit edilmemiş mevcut işin commit'lenmesi (TD-09) — `dev` dalı, `6f406fc`
+
+## Faz 1 — Veri doğruluğu ve kritik hatalar
+Hedef: girilen her kayıt doğru tarih ve tutarla saklanır.
+- [ ] `src/core/utils/format.ts`: `toLocalDateString`, `parseAmount` (virgül/nokta), `formatMoney`, `formatGold` (BUG-01, BUG-02, BUG-12, TD-01)
+- [ ] Tüm formlarda tutar doğrulaması (> 0, sayı) (BUG-02)
+- [ ] `PRAGMA user_version` tabanlı migration altyapısı (TD-02) — yeni tablolardan önce şart
+- [ ] Bildirim yönlendirmesi düzeltmesi (BUG-05), geçmiş tarihli hatırlatma (BUG-06), sil/içe aktarda bildirim temizliği (BUG-07)
+- [ ] `.gitignore`: `.gradle/`, `.idea/` (TD-06)
+- Doğrulama: gece 01:00'de kayıt -> doğru gün; `12,50` -> 12.5; bildirime tıklama -> Borçlar ekranı.
+
+## Faz 2 — Tasarım sistemi ve görsel yenileme
+Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır.
+- [ ] `colors.ts` token'larını DESIGN_SYSTEM'e göre güncelle; `app.json` `userInterfaceStyle: "automatic"` (BUG-04)
+- [ ] `src/components/` ortak bileşenleri
+- [ ] Ekranları sırayla taşı: Settings -> Income -> Expense -> Debts -> Dashboard (BUG-03, BUG-04, TD-04)
+- [ ] Emoji kaldır, Pressable + ripple, dokunma hedefleri
+- Doğrulama: her ekran açık/koyu ekran görüntüsü; kontrol listesi.
+
+## Faz 3 — Kategoriler ve düzenleme
+- [ ] Gelir/gider formunda kategori seçimi (ikonlu ızgara) (BUG-08)
+- [ ] Kategori yönetimi (ekle/arşivle) — Ayarlar altında
+- [ ] Kayıt düzenleme: gelir, gider, borç (FEAT-05)
+- [ ] Listede ay seçimi (BUG-10)
+
+## Faz 4 — Hesaplar
+- [ ] `accounts` tablosu (ad, tür: banka/nakit/kredi kartı, para birimi, açılış bakiyesi; kartta limit, hesap kesim ve son ödeme günü)
+- [ ] `transactions.account_id` (nullable, migration ile) ve hesaplar arası transfer
+- [ ] Hesaplar ekranı + bakiye hesaplama (FEAT-01)
+
+## Faz 5 — Yatırımlar (kapsam kesinleşti, bkz. Kararlar K2, K3)
+- [ ] Varlık türleri: **altın** (gram, çeyrek, yarım, tam), **gümüş** (gram), **döviz** (USD, EUR; liste genişletilebilir). Hisse/fon/kripto/mevduat kapsam dışı.
+- [ ] `investment_transactions` tablosu (alış/satış, varlık, miktar, birim fiyat TRY, tarih) — pozisyon ve ortalama maliyet bundan hesaplanır
+- [ ] `RateService`: ücretsiz API'den kur/fiyat çekme, SQLite'ta önbellek (`rates` tablosu, son güncelleme zamanı), çevrimdışıyken son bilinen değer
+- [ ] Portföy ekranı: miktar, ortalama maliyet, güncel değer, kâr/zarar (FEAT-02)
+
+## Faz 6 — Kredi kartı taksitleri (kapsam kesinleşti, bkz. Karar K4)
+- [ ] `installment_plans` (kart hesabı, açıklama, toplam tutar, taksit sayısı, ilk taksit ayı) + `installments` satırları (ay, tutar, ödendi)
+- [ ] Kart başına aylık ekstre yükü, kalan taksitler, yaklaşan son ödeme hatırlatması (FEAT-03)
+- [ ] Borç ödeme geçmişi ve ödemenin işleme dönüşmesi (FEAT-06)
+
+## Faz 7 — Net varlık panosu
+- [ ] Dashboard: toplam net varlık (TRY), hesap/yatırım/borç dağılımı, aylık nakit akışı (FEAT-04, BUG-09, TD-08)
+
+## Navigasyon notu
+Bottom tab en fazla 5 sekme. Yeni bölümlerle önerilen yapı (Faz 2–4 arasında karar verilecek):
+`Özet` · `İşlemler` (gelir+gider tek liste, FAB ile ekle) · `Varlıklar` (hesaplar + yatırımlar) · `Borçlar` (borç/alacak/taksit) · `Ayarlar`.
+
+## Alınan kararlar
+- **K1 (2026-10-27)** Geliştirme `dev` dalında; `main` kararlı sürüm. Merge kullanıcı isteğiyle.
+- **K2 (2026-10-27)** Kur/fiyatlar ücretsiz, anahtarsız bir API'den otomatik çekilir. Uygulama "offline-first" kalır: fiyat yoksa son önbellek gösterilir.
+  - Aday 1: Truncgil Finans (`finans.truncgil.com`) — TRY bazlı döviz + gram/çeyrek/yarım/tam altın + gümüş piyasa fiyatı tek istekte. Türk altın türleri için en uygun.
+  - Aday 2 (yedek): fawazahmed0 currency-api (jsDelivr CDN) — USD/EUR/XAU/XAG; çeyrek vb. ons fiyatından hesaplanmak zorunda (piyasa primi yok).
+  - Faz 5 başında her iki API'nin güncel yanıt şekli doğrulanacak, sonra kesinleşecek.
+- **K3 (2026-10-27)** Yatırım türleri yalnızca kıymetli madenler (altın, gümüş) ve döviz.
+- **K4 (2026-10-27)** Taksit = yalnızca kredi kartı taksiti. Banka kredisi yok. Kredi kartı Faz 4'te hesap türü olarak gelir; taksit planları karta bağlanır.
+
+## Açık kararlar (kullanıcıya sorulacak)
+- **Q4** Navigasyon yeniden yapılanması (yukarıdaki öneri) onaylanıyor mu?
+- **Q5** Font: sistem fontu mu, IBM Plex Sans mı?
+- **Q6** Para saklama: `REAL` kalsın + yuvarlama mı, kuruş INTEGER'a geçiş mi (TD-03)?

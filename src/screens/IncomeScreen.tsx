@@ -15,6 +15,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { useFocusEffect } from '@react-navigation/native';
 import { IncomeService } from '../features/transactions/services/IncomeService';
 import { CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
+import { parseAmount, toLocalDateString } from '../core/utils/format';
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
     TRY: '₺',
@@ -83,8 +84,9 @@ export default function IncomeScreen() {
     };
 
     const handleSave = async () => {
-        if (!amount) {
-            Alert.alert('Hata', 'Tutar boş olamaz');
+        const value = parseAmount(amount);
+        if (value === null) {
+            Alert.alert('Hata', 'Geçerli bir tutar giriniz');
             return;
         }
 
@@ -97,11 +99,11 @@ export default function IncomeScreen() {
             setLoading(true);
 
             await IncomeService.addIncome({
-                amount: Number(amount),
+                amount: value,
                 currency_code: currency,
                 gold_type: currency === 'GOLD' ? goldType : null,
                 category_id: 'cat_salary', // Geçici olarak varsayılan bir kategori (Maaş)
-                date: txDate.toISOString().split('T')[0],
+                date: toLocalDateString(txDate),
                 note: note || undefined,
             });
 

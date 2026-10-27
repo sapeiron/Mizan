@@ -17,6 +17,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { DebtsService } from '../features/transactions/services/DebtsService';
 import { Debt, CurrencyCode, GoldType, DebtType } from '../features/transactions/types';
 import { NotificationService } from '../core/services/NotificationService';
+import { parseAmount } from '../core/utils/format';
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
     TRY: '₺',
@@ -120,6 +121,12 @@ export default function DebtsScreen() {
             return;
         }
 
+        const value = parseAmount(amount);
+        if (value === null) {
+            Alert.alert('Hata', 'Geçerli bir tutar giriniz.');
+            return;
+        }
+
         if (currency === 'GOLD' && !goldType) {
             Alert.alert('Eksik Bilgi', 'Altın türü seçmelisiniz.');
             return;
@@ -132,7 +139,7 @@ export default function DebtsScreen() {
 
             await DebtsService.addDebt({
                 contact_name: contactName,
-                amount: Number(amount),
+                amount: value,
                 currency_code: currency,
                 gold_type: currency === 'GOLD' ? goldType : null,
                 type: activeTab, // Add debt based on current tab context
@@ -183,8 +190,8 @@ export default function DebtsScreen() {
     const handlePartialPayment = async () => {
         if (!selectedDebt) return;
 
-        const value = Number(paymentAmount);
-        if (!paymentAmount || isNaN(value) || value <= 0) {
+        const value = parseAmount(paymentAmount);
+        if (value === null) {
             Alert.alert('Hata', 'Geçerli bir tutar giriniz.');
             return;
         }

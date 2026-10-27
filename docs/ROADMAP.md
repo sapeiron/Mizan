@@ -9,8 +9,9 @@
 
 ## Faz 1 — Veri doğruluğu ve kritik hatalar
 Hedef: girilen her kayıt doğru tarih ve tutarla saklanır.
-- [ ] `src/core/utils/format.ts`: `toLocalDateString`, `parseAmount` (virgül/nokta), `formatMoney`, `formatGold` (BUG-01, BUG-02, BUG-12, TD-01)
-- [ ] Tüm formlarda tutar doğrulaması (> 0, sayı) (BUG-02)
+- [x] `src/core/utils/format.ts`: `toLocalDateString`, `parseAmount` (virgül/nokta) (BUG-01, BUG-02)
+- [x] Tüm formlarda tutar doğrulaması (> 0, sayı) (BUG-02)
+- [ ] `formatMoney`, `formatGold` ve kopya sabitlerin birleştirilmesi (BUG-12, TD-01) — Faz 2 bileşenleriyle birlikte
 - [ ] `PRAGMA user_version` tabanlı migration altyapısı (TD-02) — yeni tablolardan önce şart
 - [ ] Bildirim yönlendirmesi düzeltmesi (BUG-05), geçmiş tarihli hatırlatma (BUG-06), sil/içe aktarda bildirim temizliği (BUG-07)
 - [ ] `.gitignore`: `.gradle/`, `.idea/` (TD-06)

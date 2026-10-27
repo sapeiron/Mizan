@@ -5,8 +5,8 @@
 
 ## Hatalar
 
-- [ ] **BUG-01 (K) Tarih saat dilimi kayması.** Gelir/gider kaydında `txDate.toISOString().split('T')[0]` UTC'ye çevirir. Türkiye UTC+3: gece 00:00–02:59 arası girilen kayıt bir önceki güne (ay başında önceki aya) yazılır. Dosyalar: `IncomeScreen.tsx`, `ExpenseScreen.tsx`. Çözüm: yerel tarihten `YYYY-MM-DD` üreten tek yardımcı.
-- [ ] **BUG-02 (K) Tutar ayrıştırma / doğrulama yok.** `Number(amount)`: Türkçe klavyeden gelen `12,50` -> `NaN`; negatif ve sıfır kabul ediliyor. Gelir, gider, borç formları. Kısmi ödeme formu da virgülü kabul etmiyor.
+- [x] **BUG-01 (K) Tarih saat dilimi kayması.** _Düzeltildi 2026-10-27: `toLocalDateString` (core/utils/format.ts)._ Gelir/gider kaydında `txDate.toISOString().split('T')[0]` UTC'ye çevirir. Türkiye UTC+3: gece 00:00–02:59 arası girilen kayıt bir önceki güne (ay başında önceki aya) yazılır. Dosyalar: `IncomeScreen.tsx`, `ExpenseScreen.tsx`. Çözüm: yerel tarihten `YYYY-MM-DD` üreten tek yardımcı.
+- [x] **BUG-02 (K) Tutar ayrıştırma / doğrulama yok.** _Düzeltildi 2026-10-27: `parseAmount` 4 formda (gelir, gider, borç, kısmi ödeme)._ `Number(amount)`: Türkçe klavyeden gelen `12,50` -> `NaN`; negatif ve sıfır kabul ediliyor. Gelir, gider, borç formları. Kısmi ödeme formu da virgülü kabul etmiyor.
 - [ ] **BUG-03 (Y) Çift başlık.** Bottom tab varsayılan header'ı açık; Dashboard ayrıca `paddingTop: 60` ile kendi başlığını çiziyor. Gelir/Gider ekranlarında da header + "Gelir Ekle" başlığı tekrar ediyor.
 - [ ] **BUG-04 (Y) Koyu tema yarım.** Yalnızca Dashboard `useTheme` kullanıyor; diğer 4 ekran, tab bar, App yükleme/hata ekranları sabit açık renk. Ayrıca `app.json` -> `userInterfaceStyle: "light"` olduğu için "Sistem" modu cihaz koyu olsa bile hep açık döner (`"automatic"` olmalı).
 - [ ] **BUG-05 (Y, cihazda doğrulanmalı) Bildirime tıklama yönlendirmesi muhtemelen çalışmıyor.** React Navigation 7'de `navigate('Debts')` iç içe navigator'daki ekrana kendiliğinden gitmez; kök stack'te yalnızca `Root` var. Doğru çağrı: `navigate('Root', { screen: 'Debts' })`.

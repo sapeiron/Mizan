@@ -2,6 +2,13 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Faz 1 / Adım 1: Tarih ve tutar doğruluğu (BUG-01, BUG-02)
+
+- **Ne:** Yeni `src/core/utils/format.ts`: `toLocalDateString(date)` (yerel YYYY-MM-DD), `parseAmount(str)` (TR "1.250,50" ve "1250.50" kabul, ≤0/geçersizse `null`).
+- **Nerede:** `IncomeScreen`, `ExpenseScreen` (kayıt tarihi + tutar), `DebtsScreen` (borç tutarı + kısmi ödeme), `BackupService` (yedek dosya adı tarihi).
+- **Doğrulama:** Node ile 15 `parseAmount` vakası geçti; 1 Ekim 01:30 için eski kod `2026-09-30`, yeni kod `2026-10-01` üretti. `tsc --noEmit` temiz. Cihaz testi kullanıcıda.
+- **Not:** Bu düzeltmeden önce gece 00:00–02:59 arası girilmiş eski kayıtlar DB'de bir gün geride kalmış olabilir; otomatik düzeltilmedi.
+
 ## 2026-10-27 — Kararlar ve commit'ler
 
 - **Git:** `dev` dalı açıldı. Bekleyen kod değişiklikleri `6f406fc`'de, hafıza dokümanları ayrı commit'te.

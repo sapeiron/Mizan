@@ -16,6 +16,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { ExpenseService } from '../features/transactions/services/ExpenseService';
 import { CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
 import { NotificationService } from '../core/services/NotificationService';
+import { parseAmount, toLocalDateString } from '../core/utils/format';
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
     TRY: '₺',
@@ -94,8 +95,9 @@ export default function ExpenseScreen() {
     };
 
     const handleSave = async () => {
-        if (!amount) {
-            Alert.alert('Hata', 'Tutar boş olamaz');
+        const value = parseAmount(amount);
+        if (value === null) {
+            Alert.alert('Hata', 'Geçerli bir tutar giriniz');
             return;
         }
 
@@ -111,11 +113,11 @@ export default function ExpenseScreen() {
             const notifId = await scheduleReminderIfNeeded(desc);
 
             await ExpenseService.addExpense({
-                amount: Number(amount),
+                amount: value,
                 currency_code: currency,
                 gold_type: currency === 'GOLD' ? goldType : null,
                 category_id: 'cat_market',
-                date: txDate.toISOString().split('T')[0],
+                date: toLocalDateString(txDate),
                 note: note || undefined,
                 due_date: dueDate?.toISOString(),
                 reminder_date: reminderDate?.toISOString(),

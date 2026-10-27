@@ -2,6 +2,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { getDB, clearAllData } from '../database/db';
+import { toLocalDateString } from '../utils/format';
 
 // Workaround for potential type definition mismatches in expo-file-system
 const FS = FileSystem as any;
@@ -38,7 +39,7 @@ export const BackupService = {
             };
 
             // 3. Define file path
-            const dateStr = new Date().toISOString().split('T')[0];
+            const dateStr = toLocalDateString(new Date());
             const fileName = `mizan-backup-${dateStr}.json`;
             const fileUri = FS.documentDirectory + fileName;
 

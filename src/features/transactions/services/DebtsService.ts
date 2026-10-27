@@ -44,6 +44,76 @@ export const DebtsService = {
     },
 
     /**
+     * Overwrites the editable fields of a debt. The amount already paid is
+     * preserved: remaining = new total - paid. The previous reminder is
+     * cancelled; the caller schedules the new one and passes its id.
+     */
+    updateDebt: async (id: string, data: CreateDebtDTO): Promise<void> => {
+        const db = getDB();
+
+        if (data.currency_code === 'GOLD' && !data.gold_type) {
+            throw new Error('Gold debts must have a gold_type specified.');
+        }
+
+        const existing = await db.getFirstAsync<{ amount: number; remaining_amount: number; notification_id: string | null }>(
+            `SELECT amount, remaining_amount, notification_id FROM ${TABLE_NAME} WHERE id = ?`,
+            [id]
+        );
+        if (!existing) {
+            throw new Error('Kayıt bulunamadı.');
+        }
+
+        const paid = existing.amount - existing.remaining_amount;
+        if (data.amount <= paid) {
+            throw new Error(
+                `Toplam tutar, şimdiye kadar ödenen tutardan (${paid.toLocaleString('tr-TR')}) büyük olmalı.`
+            );
+        }
+
+        if (existing.notification_id) {
+            await NotificationService.cancelNotification(existing.notification_id);
+        }
+
+        await db.runAsync(
+            `
+      UPDATE ${TABLE_NAME}
+      SET contact_name = ?, amount = ?, remaining_amount = ?, currency_code = ?, gold_type = ?,
+          due_date = ?, reminder_date = ?, notification_id = ?, note = ?, updated_at = datetime('now')
+      WHERE id = ?
+      `,
+            [
+                data.contact_name,
+                data.amount,
+                data.amount - paid,
+                data.currency_code,
+                data.currency_code === 'GOLD' ? data.gold_type : null,
+                data.due_date ?? null,
+                data.reminder_date ?? null,
+                data.notification_id ?? null,
+                data.note ?? null,
+                id,
+            ]
+        );
+    },
+
+    /**
+     * Permanently deletes a debt and cancels its reminder.
+     */
+    deleteDebt: async (id: string): Promise<void> => {
+        const db = getDB();
+
+        const debt = await db.getFirstAsync<{ notification_id: string | null }>(
+            `SELECT notification_id FROM ${TABLE_NAME} WHERE id = ?`,
+            [id]
+        );
+        if (debt?.notification_id) {
+            await NotificationService.cancelNotification(debt.notification_id);
+        }
+
+        await db.runAsync(`DELETE FROM ${TABLE_NAME} WHERE id = ?`, [id]);
+    },
+
+    /**
      * Fetches all unresolved debts (active).
      */
     getActiveDebts: async (): Promise<Debt[]> => {

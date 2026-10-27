@@ -33,7 +33,7 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [x] Gelir/gider formunda kategori seçimi (ikonlu ızgara) (BUG-08) — 2026-10-27, şema v2
 - [ ] Kategori yönetimi (ekle/arşivle) — Ayarlar altında
 - [x] Kayıt düzenleme: gelir, gider (FEAT-05) — 2026-10-27
-- [ ] Borç düzenleme + silme (FEAT-05 kalanı), vade/hatırlatma temizleme (BUG-18)
+- [x] Borç düzenleme + silme (FEAT-05 kalanı), vade/hatırlatma temizleme (BUG-18) — 2026-10-27
 - [ ] Listede ay seçimi (BUG-10)
 
 ## Faz 4 — Hesaplar

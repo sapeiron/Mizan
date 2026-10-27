@@ -15,7 +15,8 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { DebtsService } from '../features/transactions/services/DebtsService';
 import { Debt, CurrencyCode, GoldType, DebtType } from '../features/transactions/types';
 import { NotificationService } from '../core/services/NotificationService';
-import { parseAmount } from '../core/utils/format';
+import { Ionicons } from '@expo/vector-icons';
+import { amountToInput, parseAmount } from '../core/utils/format';
 import { pickDateTimeAndroid } from '../core/utils/pickDateTime';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
@@ -51,6 +52,8 @@ export default function DebtsScreen() {
     const [goldType, setGoldType] = useState<GoldType>('gram');
     const [note, setNote] = useState('');
     const [saving, setSaving] = useState(false);
+    // Set while the modal is editing an existing debt
+    const [editingDebt, setEditingDebt] = useState<Debt | null>(null);
 
     // Date State for Modal
     const [dueDate, setDueDate] = useState<Date | null>(null);
@@ -122,7 +125,7 @@ export default function DebtsScreen() {
                 'Ödeme Hatırlatması',
                 `${name} için ödeme zamanı yaklaşıyor.`,
                 reminderDate,
-                { screen: 'Debts', type: activeTab }
+                { screen: 'Debts', type: editingDebt?.type ?? activeTab }
             );
         } catch (e) {
             console.warn('Failed to schedule', e);
@@ -152,27 +155,88 @@ export default function DebtsScreen() {
 
             const notifId = await scheduleReminderIfNeeded(contactName);
 
-            await DebtsService.addDebt({
+            const data = {
                 contact_name: contactName,
                 amount: value,
                 currency_code: currency,
                 gold_type: currency === 'GOLD' ? goldType : null,
-                type: activeTab, // Add debt based on current tab context
+                type: editingDebt?.type ?? activeTab, // New debts follow the current tab
                 note: note || undefined,
                 due_date: dueDate?.toISOString(),
                 reminder_date: reminderDate?.toISOString(),
                 notification_id: notifId
-            });
+            };
 
-            setModalVisible(false);
-            resetForm();
+            if (editingDebt) {
+                // Service keeps the paid part and cancels the old reminder
+                await DebtsService.updateDebt(editingDebt.id, data);
+                closeFormModal();
+            } else {
+                await DebtsService.addDebt(data);
+                closeFormModal();
+                AppAlert.alert('Kayıt eklendi', `${contactName} listeye eklendi.`, undefined, 'success');
+            }
             fetchDebts();
-            AppAlert.alert('Kayıt eklendi', `${contactName} listeye eklendi.`, undefined, 'success');
-        } catch (error) {
-            AppAlert.alert('Kaydedilemedi', 'Kayıt eklenirken bir hata oluştu.', undefined, 'error');
+        } catch (error: any) {
+            AppAlert.alert(
+                'Kaydedilemedi',
+                editingDebt ? error?.message || 'Kayıt güncellenemedi.' : 'Kayıt eklenirken bir hata oluştu.',
+                undefined,
+                'error'
+            );
         } finally {
             setSaving(false);
         }
+    };
+
+    const openAddModal = () => {
+        resetForm();
+        setModalVisible(true);
+    };
+
+    const startEdit = (debt: Debt) => {
+        const reminder = debt.reminder_date ? new Date(debt.reminder_date) : null;
+        setEditingDebt(debt);
+        setContactName(debt.contact_name);
+        setAmount(amountToInput(debt.amount));
+        setCurrency(debt.currency_code);
+        setGoldType(debt.gold_type ?? 'gram');
+        setNote(debt.note ?? '');
+        setDueDate(debt.due_date ? new Date(debt.due_date) : null);
+        // A reminder that already fired is dropped, otherwise saving would be blocked
+        setReminderDate(reminder && reminder.getTime() > Date.now() ? reminder : null);
+        setModalVisible(true);
+    };
+
+    const closeFormModal = () => {
+        setModalVisible(false);
+        resetForm();
+    };
+
+    const handleDeleteDebt = () => {
+        if (!editingDebt) return;
+        const debt = editingDebt;
+        AppAlert.alert(
+            'Kaydı Sil',
+            `"${debt.contact_name}" kaydı kalıcı olarak silinecek. Ödendiyse silmek yerine "${debt.type === 'OWE' ? 'Ödendi İşaretle' : 'Tahsil Et'}" kullanın.`,
+            [
+                { text: 'İptal', style: 'cancel' },
+                {
+                    text: 'Sil',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await DebtsService.deleteDebt(debt.id);
+                            closeFormModal();
+                            fetchDebts();
+                        } catch (e) {
+                            AppAlert.alert('Silinemedi', 'Kayıt silinirken bir hata oluştu.', undefined, 'error');
+                        }
+                    },
+                },
+            ],
+            'warning'
+        );
     };
 
     const handleSettle = async (id: string, name: string) => {
@@ -238,6 +302,7 @@ export default function DebtsScreen() {
         setNote('');
         setDueDate(null);
         setReminderDate(null);
+        setEditingDebt(null);
     };
 
     // Filter displayed debts based on active tab
@@ -259,7 +324,11 @@ export default function DebtsScreen() {
         const isPartiallyPaid = item.remaining_amount < item.amount;
 
         return (
-            <View style={[styles.card, { borderLeftColor: tabColor }]}>
+            <TouchableOpacity
+                style={[styles.card, { borderLeftColor: tabColor }]}
+                onPress={() => startEdit(item)}
+                accessibilityHint="Düzenlemek için dokunun"
+            >
                 <View style={styles.cardHeader}>
                     <Text style={styles.contactName}>{item.contact_name}</Text>
                     <Text style={styles.amountText}>{formatDebtAmount(item.remaining_amount, item)}</Text>
@@ -292,7 +361,7 @@ export default function DebtsScreen() {
                         </TouchableOpacity>
                     </View>
                 </View>
-            </View>
+            </TouchableOpacity>
         );
     };
 
@@ -337,22 +406,29 @@ export default function DebtsScreen() {
             )}
 
             {/* FAB Add Button */}
-            <TouchableOpacity style={styles.fab} onPress={() => setModalVisible(true)}>
+            <TouchableOpacity style={styles.fab} onPress={openAddModal}>
                 <Text style={styles.fabText}>+</Text>
             </TouchableOpacity>
 
-            {/* Add Modal */}
+            {/* Add / Edit Modal */}
             <Modal
                 animationType="slide"
                 transparent={true}
                 visible={modalVisible}
-                onRequestClose={() => setModalVisible(false)}
+                onRequestClose={closeFormModal}
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
                         <Text style={styles.modalTitle}>
-                            {activeTab === 'OWE' ? 'Borç Ekle' : 'Alacak Ekle'}
+                            {(editingDebt?.type ?? activeTab) === 'OWE'
+                                ? (editingDebt ? 'Borcu Düzenle' : 'Borç Ekle')
+                                : (editingDebt ? 'Alacağı Düzenle' : 'Alacak Ekle')}
                         </Text>
+                        {editingDebt && editingDebt.remaining_amount < editingDebt.amount && (
+                            <Text style={styles.paymentInfo}>
+                                Ödenen kısım korunur; kalan tutar yeni toplama göre hesaplanır.
+                            </Text>
+                        )}
 
                         <Text style={styles.label}>Kişi / Kurum Adı</Text>
                         <TextInput
@@ -398,6 +474,16 @@ export default function DebtsScreen() {
                                     <Text style={styles.dateButtonText}>
                                         {dueDate ? dueDate.toLocaleDateString('tr-TR') : 'Seçiniz'}
                                     </Text>
+                                    {dueDate && (
+                                        <TouchableOpacity
+                                            style={styles.clearButton}
+                                            onPress={() => setDueDate(null)}
+                                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                            accessibilityLabel="Vade tarihini temizle"
+                                        >
+                                            <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
+                                        </TouchableOpacity>
+                                    )}
                                 </TouchableOpacity>
                                 {showDuePicker && (
                                     <DateTimePicker
@@ -418,6 +504,16 @@ export default function DebtsScreen() {
                                     <Text style={styles.dateButtonText}>
                                         {reminderDate ? reminderDate.toLocaleDateString('tr-TR') + ' ' + reminderDate.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : 'Yok'}
                                     </Text>
+                                    {reminderDate && (
+                                        <TouchableOpacity
+                                            style={styles.clearButton}
+                                            onPress={() => setReminderDate(null)}
+                                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                            accessibilityLabel="Hatırlatmayı kaldır"
+                                        >
+                                            <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
+                                        </TouchableOpacity>
+                                    )}
                                 </TouchableOpacity>
                                 {showReminderPicker && (
                                     <DateTimePicker
@@ -441,13 +537,20 @@ export default function DebtsScreen() {
                         />
 
                         <View style={styles.modalButtons}>
-                            <TouchableOpacity style={styles.cancelButton} onPress={() => setModalVisible(false)}>
+                            <TouchableOpacity style={styles.cancelButton} onPress={closeFormModal}>
                                 <Text style={styles.cancelButtonText}>İptal</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.saveButton} onPress={handleSave} disabled={saving}>
-                                {saving ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.saveButtonText}>Kaydet</Text>}
+                                {saving ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.saveButtonText}>{editingDebt ? 'Güncelle' : 'Kaydet'}</Text>}
                             </TouchableOpacity>
                         </View>
+
+                        {editingDebt && (
+                            <TouchableOpacity style={styles.deleteDebtButton} onPress={handleDeleteDebt}>
+                                <Ionicons name="trash-outline" size={16} color={colors.error} />
+                                <Text style={styles.deleteDebtText}>Kaydı Sil</Text>
+                            </TouchableOpacity>
+                        )}
                     </View>
                 </View>
             </Modal>
@@ -543,5 +646,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     saveButton: { flex: 1, padding: 14, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center' },
     saveButtonText: { color: colors.onPrimary, fontWeight: '600' },
     dateButton: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, alignItems: 'center', backgroundColor: colors.surfaceMuted, marginTop: 4 },
-    dateButtonText: { fontSize: 13, color: colors.text }
+    dateButtonText: { fontSize: 13, color: colors.text },
+    clearButton: { position: 'absolute', right: 8, top: 0, bottom: 0, justifyContent: 'center' },
+    deleteDebtButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 16, minHeight: 44 },
+    deleteDebtText: { color: colors.error, fontWeight: '600', fontSize: 14 }
 });

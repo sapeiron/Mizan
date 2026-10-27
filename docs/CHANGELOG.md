@@ -2,6 +2,14 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Faz 3 / Adım 3: Borç düzenleme/silme (FEAT-05), tarih temizleme (BUG-18), kategori ızgarası
+
+- **Kategori ızgarası:** kullanıcı bildirdi: 4 yerine 3'lü diziliyor. Sebep `width: '23.5%'` + `gap: 8` ~360dp'de taşıyordu. `%25` hücre + iç padding, kutular küçültüldü. Cihaz ekran görüntüsüyle 4'lü doğrulandı. Commit `e02df27`.
+- **DebtsService:** `updateDebt` (ödenen = eski toplam − kalan korunur; yeni toplam ≤ ödenen ise hata; eski bildirim iptal), `deleteDebt` (kalıcı, bildirim iptal).
+- **DebtsScreen:** karta dokun -> aynı modal düzenleme modunda ("Borcu/Alacağı Düzenle", "Güncelle", kısmi ödenmişse bilgi notu, altta "Kaydı Sil" + onay). FAB formu sıfırlayıp açar. Süresi geçmiş hatırlatma düzenlemede boş gelir.
+- **BUG-18:** Gider ve Borç formlarında dolu vade/hatırlatma alanında ✕ ikonu (hitSlop 10).
+- **Doğrulama:** `tsc` temiz; cihazda hata ekranı yok (logcat'teki iki TransformError düzenleme ara durumlarından). Akış kullanıcı testi bekliyor.
+
 ## 2026-10-27 — Faz 3 / Adım 2: Gelir/gider düzenleme (FEAT-05 kısmi)
 
 - **Ne:**

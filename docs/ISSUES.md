@@ -29,8 +29,8 @@
 - [ ] **FEAT-02 Yatırımlar**: portföy (altın, döviz, ...), maliyet ve güncel değer.
 - [ ] **FEAT-03 Taksitler**: taksit planı, kalan taksit, aylık yük, hatırlatma.
 - [ ] **FEAT-04 Net varlık özeti**: hesaplar + yatırımlar + alacak − borç, tek para biriminde.
-- [ ] **FEAT-05 Kayıt düzenleme**: _Gelir/gider tamam (2026-10-27): listede karta dokun -> form dolar -> "Güncelle"._ Kalan: borç düzenleme ve borç silme.
-- [ ] **BUG-18 (D) Seçilmiş vade/hatırlatma temizlenemiyor**: Gider ve Borç formlarında bir kez seçilen vade ya da hatırlatma "Yok"a döndürülemiyor (formu sıfırlamak dışında). Düzenlemede de geçerli.
+- [x] **FEAT-05 Kayıt düzenleme**: _Gelir/gider (2026-10-27): listede karta dokun -> form dolar -> "Güncelle". Borç (2026-10-27): karta dokun -> düzenleme modalı; ödenen kısım korunur (kalan = yeni toplam − ödenen); modalda "Kaydı Sil" (kalıcı silme)._
+- [x] **BUG-18 (D) Seçilmiş vade/hatırlatma temizlenemiyor**: _Düzeltildi 2026-10-27: Gider ve Borç formlarında dolu tarih alanında ✕ (close-circle) ikonu._
 - [ ] **FEAT-06 Borç ödeme geçmişi**: kısmi ödemeler kaydedilmiyor; ödeme bir gider/gelir işlemi oluşturmuyor.
 
 ## Teknik borç

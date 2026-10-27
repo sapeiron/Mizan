@@ -319,6 +319,16 @@ export default function ExpenseScreen() {
                         <Text style={styles.dateButtonText}>
                             {dueDate ? dueDate.toLocaleDateString('tr-TR') : 'Seçiniz'}
                         </Text>
+                        {dueDate && (
+                            <TouchableOpacity
+                                style={styles.clearButton}
+                                onPress={() => setDueDate(null)}
+                                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                accessibilityLabel="Vade tarihini temizle"
+                            >
+                                <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
+                            </TouchableOpacity>
+                        )}
                     </TouchableOpacity>
                     {showDuePicker && (
                         <DateTimePicker
@@ -339,6 +349,16 @@ export default function ExpenseScreen() {
                         <Text style={styles.dateButtonText}>
                             {reminderDate ? reminderDate.toLocaleDateString('tr-TR') + ' ' + reminderDate.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : 'Yok'}
                         </Text>
+                        {reminderDate && (
+                            <TouchableOpacity
+                                style={styles.clearButton}
+                                onPress={() => setReminderDate(null)}
+                                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                accessibilityLabel="Hatırlatmayı kaldır"
+                            >
+                                <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
+                            </TouchableOpacity>
+                        )}
                     </TouchableOpacity>
                     {showReminderPicker && (
                         <DateTimePicker
@@ -460,6 +480,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     dateButtonText: {
         fontSize: 14,
         color: colors.text,
+    },
+    clearButton: {
+        position: 'absolute',
+        right: 8,
+        top: 0,
+        bottom: 0,
+        justifyContent: 'center',
     },
     historyHeader: {
         flexDirection: 'row',

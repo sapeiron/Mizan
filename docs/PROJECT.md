@@ -57,7 +57,7 @@ src/
     services/CategoryService.ts getCategories(type) (arşivlenmemiş)
     services/IncomeService.ts add / update / getMonthly (kategori join) / getMonthlySummary / delete (soft)
     services/ExpenseService.ts aynı; update ve delete eski bildirimi iptal eder
-    services/DebtsService.ts  add / getActive / settle / addPayment / getDebtSummary (kullanılmıyor)
+    services/DebtsService.ts  add / update (ödenen korunur) / delete (kalıcı) / getActive / settle / addPayment / getDebtSummary (kullanılmıyor)
   navigation/
     RootNavigator.tsx         Stack: "Root" -> TabNavigator
     TabNavigator.tsx          Dashboard, Income, Expense, Debts, Settings
@@ -65,7 +65,7 @@ src/
     DashboardScreen.tsx       Ay seçici, TRY bar grafik, aylık net, gelir/gider özet kartları (temalı)
     IncomeScreen.tsx          Form (ekle/düzenle: editingId) + bu ayın gelir listesi + silme
     ExpenseScreen.tsx         Form (ekle/düzenle) + vade/hatırlatma + bu ayın listesi + silme
-    DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekleme modalı, kısmi ödeme modalı (temalı)
+    DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekle/düzenle/sil modalı (editingDebt), kısmi ödeme modalı
     SettingsScreen.tsx        Tema seçimi, yedek dışa/içe aktar, tüm veriyi sil (temasız)
 ```
 
@@ -99,5 +99,5 @@ Aylık sorgular `date LIKE 'YYYY-MM%'` ile yapılıyor. Para birimleri arası ç
 - Kullanıcı mesajları `AppAlert.alert` ile (native `Alert` kullanılmaz).
 - Temalı ekran deseni: `const { colors } = useTheme(); const styles = createStyles(colors);` + dosya sonunda `createStyles = (colors: ThemeColors) => StyleSheet.create(...)`.
 - Platform tuzakları: `DateTimePicker` `mode="datetime"` Android'de yok (çöker) -> `pickDateTimeAndroid`. `expo-file-system` eski API'si (`documentDirectory`, `EncodingType`, `read/writeAsStringAsync`) `expo-file-system/legacy`'den import edilir. Hataları gizleyen `as any` kullanma.
-- Hata ayıklama: `adb logcat -d -s ReactNativeJS:V` JS log/hatalarını gösterir; uygulamayı yeniden başlatma: `adb shell am force-stop com.shambaiia.Mizan` + `adb shell monkey -p com.shambaiia.Mizan -c android.intent.category.LAUNCHER 1`.
+- Hata ayıklama: `adb logcat -d -s ReactNativeJS:V` JS log/hatalarını gösterir (çok adımlı düzenleme sırasında Fast Refresh ara durumlarda `TransformError`/`doesn't exist` loglayabilir; zaman damgasına bak, `tsc` temizse ve ekranda hata yoksa geçicidir); uygulamayı yeniden başlatma: `adb shell am force-stop com.shambaiia.Mizan` + `adb shell monkey -p com.shambaiia.Mizan -c android.intent.category.LAUNCHER 1`.
 - Cihaz doğrulaması: `adb exec-out screencap -p > scratchpad/x.png` ile ekran görüntüsü alınıp okunabilir; telefon kullanıcının elindeyse uygulamayı uzaktan sürmeden önce sor.

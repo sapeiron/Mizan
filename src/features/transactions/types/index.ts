@@ -118,9 +118,9 @@ export interface CreateTransferDTO {
     note?: string;
 }
 
-/** One line of an account's history: an income/expense record or a transfer. */
+/** One line of an account's history: income/expense record, transfer or investment trade. */
 export interface AccountMovement {
-    kind: 'TX' | 'TRANSFER';
+    kind: 'TX' | 'TRANSFER' | 'INVESTMENT';
     id: string;
     date: string;
     created_at: string;
@@ -135,6 +135,9 @@ export interface AccountMovement {
     // TRANSFER only
     direction: 'IN' | 'OUT' | null;
     other_account_name: string | null;
+    // INVESTMENT only (asset/side are InvestmentAsset/InvestmentSide)
+    asset: string | null;
+    side: string | null;
 }
 
 export type InvestmentAsset =

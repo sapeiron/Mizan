@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { InvestmentService } from '../services/InvestmentService';
 import { RateService } from '../services/RateService';
@@ -27,6 +27,7 @@ const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${
 /** Investments block of the Varlıklar screen: portfolio, holdings, market prices. */
 export function InvestmentsSection({ accounts, onChanged }: Props) {
     const { colors } = useTheme();
+    const navigation = useNavigation<any>();
     const [holdings, setHoldings] = useState<Holding[]>([]);
     const [rates, setRates] = useState<Partial<Record<InvestmentAsset, Rate>>>({});
     const [refreshing, setRefreshing] = useState(false);
@@ -70,9 +71,10 @@ export function InvestmentsSection({ accounts, onChanged }: Props) {
     };
 
     const styles = createStyles(colors);
-    const open = holdings
-        .filter(h => h.quantity > 0)
-        .sort((a, b) => ASSET_ORDER.indexOf(a.asset) - ASSET_ORDER.indexOf(b.asset));
+    const byAssetOrder = (a: Holding, b: Holding) => ASSET_ORDER.indexOf(a.asset) - ASSET_ORDER.indexOf(b.asset);
+    const open = holdings.filter(h => h.quantity > 0).sort(byAssetOrder);
+    // Fully sold positions: reachable for their history and realized P/L
+    const closed = holdings.filter(h => h.quantity <= 0).sort(byAssetOrder);
 
     // Portfolio totals use the market "alış" price (what you would get today)
     let value = 0;
@@ -137,8 +139,8 @@ export function InvestmentsSection({ accounts, onChanged }: Props) {
                             <TouchableOpacity
                                 key={h.asset}
                                 style={styles.holdingRow}
-                                onPress={() => openForm(h.asset)}
-                                accessibilityHint="Bu varlık için al/sat"
+                                onPress={() => navigation.navigate('InvestmentDetail', { asset: h.asset })}
+                                accessibilityHint="Ayrıntı ve işlem geçmişi"
                             >
                                 <View style={[styles.holdingIcon, { backgroundColor: tint + '26' }]}>
                                     <Ionicons name={meta.icon} size={18} color={tint} />
@@ -159,6 +161,26 @@ export function InvestmentsSection({ accounts, onChanged }: Props) {
                                         </Text>
                                     )}
                                 </View>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
+            )}
+
+            {closed.length > 0 && (
+                <View style={styles.closedList}>
+                    {closed.map(h => {
+                        const realized = roundAmount(h.realized, 'TRY');
+                        return (
+                            <TouchableOpacity
+                                key={h.asset}
+                                style={styles.closedRow}
+                                onPress={() => navigation.navigate('InvestmentDetail', { asset: h.asset })}
+                            >
+                                <Text style={styles.closedText}>{INVESTMENT_ASSETS[h.asset].label} · tamamı satıldı</Text>
+                                <Text style={[styles.closedText, { color: realized >= 0 ? colors.income : colors.expense }]}>
+                                    {signed(realized)}
+                                </Text>
                             </TouchableOpacity>
                         );
                     })}
@@ -278,6 +300,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
     emptyText: { color: colors.textSecondary, fontSize: 15, textAlign: 'center' },
     emptyHint: { color: colors.textTertiary, fontSize: 13, textAlign: 'center' },
+
+    closedList: { marginTop: 8 },
+    closedRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        minHeight: 44,
+        paddingHorizontal: 12,
+    },
+    closedText: { fontSize: 13, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
 
     rateHeaderRow: { flexDirection: 'row', paddingBottom: 6 },
     rateHeader: { flex: 1, textAlign: 'right', fontSize: 12, color: colors.textTertiary, fontWeight: '600' },

@@ -48,7 +48,7 @@ export const TransferService = {
       SELECT 'TX' AS kind, t.id AS id, t.date AS date, t.created_at AS created_at,
              CASE WHEN t.type = 'INCOME' THEN t.amount ELSE -t.amount END AS signed_amount,
              t.note, c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
-             t.debt_id, NULL AS direction, NULL AS other_account_name
+             t.debt_id, NULL AS direction, NULL AS other_account_name, NULL AS asset, NULL AS side
       FROM transactions t
       LEFT JOIN categories c ON c.id = t.category_id
       WHERE t.account_id = ? AND t.deleted_at IS NULL
@@ -59,15 +59,24 @@ export const TransferService = {
              CASE WHEN tr.to_account_id = ? THEN tr.to_amount ELSE -tr.amount END AS signed_amount,
              tr.note, NULL, NULL, NULL, NULL,
              CASE WHEN tr.to_account_id = ? THEN 'IN' ELSE 'OUT' END AS direction,
-             o.name AS other_account_name
+             o.name AS other_account_name, NULL, NULL
       FROM ${TABLE_NAME} tr
       LEFT JOIN accounts o
         ON o.id = CASE WHEN tr.to_account_id = ? THEN tr.from_account_id ELSE tr.to_account_id END
       WHERE (tr.from_account_id = ? OR tr.to_account_id = ?) AND tr.deleted_at IS NULL
 
+      UNION ALL
+
+      -- Buying spends TRY from the account, selling brings TRY in
+      SELECT 'INVESTMENT' AS kind, it.id AS id, it.date AS date, it.created_at AS created_at,
+             CASE WHEN it.side = 'SELL' THEN it.quantity * it.unit_price ELSE -it.quantity * it.unit_price END AS signed_amount,
+             it.note, NULL, NULL, NULL, NULL, NULL, NULL, it.asset, it.side
+      FROM investment_transactions it
+      WHERE it.account_id = ? AND it.deleted_at IS NULL
+
       ORDER BY date DESC, created_at DESC
       `,
-            [accountId, accountId, accountId, accountId, accountId, accountId]
+            [accountId, accountId, accountId, accountId, accountId, accountId, accountId]
         );
     },
 };

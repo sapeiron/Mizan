@@ -2,6 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { TabNavigator } from './TabNavigator';
 import AccountDetailScreen from '../screens/AccountDetailScreen';
+import InvestmentDetailScreen from '../screens/InvestmentDetailScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -14,6 +15,12 @@ export const RootNavigator = () => {
                 name="AccountDetail"
                 component={AccountDetailScreen}
                 options={{ headerShown: true, title: 'Hesap', headerShadowVisible: false }}
+            />
+            {/* Title is set to the asset label by the screen */}
+            <Stack.Screen
+                name="InvestmentDetail"
+                component={InvestmentDetailScreen}
+                options={{ headerShown: true, title: 'Yatırım', headerShadowVisible: false }}
             />
         </Stack.Navigator>
     );

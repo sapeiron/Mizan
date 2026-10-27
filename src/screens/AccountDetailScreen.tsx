@@ -8,6 +8,8 @@ import { AccountForm } from '../features/accounts/components/AccountForm';
 import { TransferForm } from '../features/accounts/components/TransferForm';
 import { Account, AccountMovement } from '../features/transactions/types';
 import { AppAlert } from '../components/AppDialog';
+import { INVESTMENT_ASSETS } from '../features/accounts/investmentAssets';
+import { InvestmentAsset } from '../features/transactions/types';
 import { formatMoney, roundAmount } from '../core/utils/format';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
@@ -62,6 +64,10 @@ export default function AccountDetailScreen() {
     };
 
     const handleMovementPress = (movement: AccountMovement) => {
+        if (movement.kind === 'INVESTMENT') {
+            navigation.navigate('InvestmentDetail', { asset: movement.asset });
+            return;
+        }
         if (movement.kind === 'TX') {
             AppAlert.alert(
                 movement.category_name ?? 'İşlem',
@@ -115,14 +121,21 @@ export default function AccountDetailScreen() {
 
     const renderMovement = ({ item }: { item: AccountMovement }) => {
         const isTransfer = item.kind === 'TRANSFER';
+        const assetMeta = item.kind === 'INVESTMENT' && item.asset ? INVESTMENT_ASSETS[item.asset as InvestmentAsset] : null;
         const positive = item.signed_amount > 0;
-        const tint = isTransfer ? colors.primary : item.category_color ?? (positive ? colors.income : colors.expense);
-        const icon = isTransfer
-            ? (item.direction === 'IN' ? 'arrow-down' : 'arrow-up')
-            : (item.category_icon ?? 'pricetag');
-        const title = isTransfer
-            ? `${item.direction === 'IN' ? 'Gelen' : 'Giden'} transfer · ${item.other_account_name ?? 'Diğer hesap'}`
-            : item.category_name ?? 'İşlem';
+        const tint = assetMeta
+            ? (assetMeta.group === 'Döviz' ? colors.income : colors.gold)
+            : isTransfer ? colors.primary : item.category_color ?? (positive ? colors.income : colors.expense);
+        const icon = assetMeta
+            ? assetMeta.icon
+            : isTransfer
+                ? (item.direction === 'IN' ? 'arrow-down' : 'arrow-up')
+                : (item.category_icon ?? 'pricetag');
+        const title = assetMeta
+            ? `${assetMeta.label} ${item.side === 'BUY' ? 'alımı' : 'satışı'}`
+            : isTransfer
+                ? `${item.direction === 'IN' ? 'Gelen' : 'Giden'} transfer · ${item.other_account_name ?? 'Diğer hesap'}`
+                : item.category_name ?? 'İşlem';
 
         return (
             <TouchableOpacity style={styles.row} onPress={() => handleMovementPress(item)}>

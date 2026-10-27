@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# IDE / Gradle artifacts at project root (Android Studio)
+.gradle/
+.idea/

@@ -15,6 +15,7 @@ import { ExpenseService } from '../features/transactions/services/ExpenseService
 import { CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
 import { NotificationService } from '../core/services/NotificationService';
 import { parseAmount, toLocalDateString } from '../core/utils/format';
+import { pickDateTimeAndroid } from '../core/utils/pickDateTime';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -105,6 +106,11 @@ export default function ExpenseScreen() {
             return;
         }
 
+        if (reminderDate && reminderDate.getTime() <= Date.now()) {
+            AppAlert.alert('Geçersiz hatırlatma', 'Hatırlatma zamanı ileri bir tarih ve saat olmalı.', undefined, 'warning');
+            return;
+        }
+
         try {
             setLoading(true);
 
@@ -165,6 +171,16 @@ export default function ExpenseScreen() {
             }
         }
         // If user cancelled (event.type === 'dismissed'), do nothing
+    };
+
+    // Inline datetime picker is iOS-only; Android uses two native dialogs
+    const openReminderPicker = async () => {
+        if (Platform.OS !== 'android') {
+            setShowReminderPicker(true);
+            return;
+        }
+        const picked = await pickDateTimeAndroid(reminderDate || new Date(), new Date());
+        if (picked) setReminderDate(picked);
     };
 
     const handleDelete = (item: Transaction) => {
@@ -259,7 +275,7 @@ export default function ExpenseScreen() {
                     <Text style={styles.label}>Hatırlatma</Text>
                     <TouchableOpacity
                         style={styles.dateButton}
-                        onPress={() => setShowReminderPicker(true)}
+                        onPress={openReminderPicker}
                     >
                         <Text style={styles.dateButtonText}>
                             {reminderDate ? reminderDate.toLocaleDateString('tr-TR') + ' ' + reminderDate.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : 'Yok'}
@@ -269,7 +285,8 @@ export default function ExpenseScreen() {
                         <DateTimePicker
                             value={reminderDate || new Date()}
                             mode="datetime"
-                            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                            minimumDate={new Date()}
+                            display="spinner"
                             onChange={(e, d) => handleDateChange(e, d, 'REMINDER')}
                         />
                     )}

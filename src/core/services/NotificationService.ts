@@ -61,8 +61,10 @@ export const NotificationService = {
         date: Date,
         data: Record<string, any> = {}
     ): Promise<string> => {
-        // Ensure date is in the future
-        const triggerDate = date.getTime() > Date.now() ? date : new Date(Date.now() + 5000);
+        // A past date would fire immediately; callers must validate first
+        if (date.getTime() <= Date.now()) {
+            throw new Error('Hatırlatma zamanı geçmişte olamaz.');
+        }
 
         const id = await Notifications.scheduleNotificationAsync({
             content: {
@@ -71,7 +73,7 @@ export const NotificationService = {
                 data,
                 sound: true,
             },
-            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: triggerDate },
+            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
         });
         return id;
     },
@@ -86,6 +88,18 @@ export const NotificationService = {
             console.log(`Notification ${notificationId} cancelled.`);
         } catch (error) {
             console.warn(`Failed to cancel notification ${notificationId}`, error);
+        }
+    },
+
+    /**
+     * Cancels every scheduled notification. Safe because the app only
+     * schedules its own local reminders.
+     */
+    cancelAll: async () => {
+        try {
+            await Notifications.cancelAllScheduledNotificationsAsync();
+        } catch (error) {
+            console.warn('Failed to cancel all notifications', error);
         }
     },
 };

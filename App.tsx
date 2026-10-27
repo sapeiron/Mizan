@@ -23,7 +23,7 @@ const StatusScreen = ({ text, loading }: { text: string; loading?: boolean }) =>
 };
 
 /** NavigationContainer + StatusBar wired to the app theme. */
-const ThemedNavigation = ({ children }: { children: ReactNode }) => {
+const ThemedNavigation = ({ children, onReady }: { children: ReactNode; onReady: () => void }) => {
   const { theme, colors } = useTheme();
   const base = theme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
@@ -39,7 +39,7 @@ const ThemedNavigation = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <NavigationContainer ref={navigationRef} theme={navTheme}>
+    <NavigationContainer ref={navigationRef} theme={navTheme} onReady={onReady}>
       <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
       {children}
     </NavigationContainer>
@@ -50,6 +50,35 @@ export default function App() {
   const [isDbInitialized, setIsDbInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const responseListener = useRef<any>(null);
+  // Tab to open once navigation is ready (notification tapped while app was closed/loading)
+  const pendingScreen = useRef<string | null>(null);
+
+  const openScreen = (screen: string) => {
+    if (navigationRef.isReady()) {
+      // Tabs are nested under the "Root" stack screen; React Navigation 7
+      // does not navigate into child navigators by bare screen name.
+      navigationRef.navigate('Root', { screen });
+    } else {
+      pendingScreen.current = screen;
+    }
+  };
+
+  const handleNotificationResponse = (response: Notifications.NotificationResponse) => {
+    const data = response.notification.request.content.data as { screen?: string } | undefined;
+    if (data?.screen) {
+      openScreen(data.screen);
+    }
+    // Otherwise the same response would be replayed on every cold start
+    Notifications.clearLastNotificationResponse();
+  };
+
+  const handleNavigationReady = () => {
+    if (pendingScreen.current) {
+      const screen = pendingScreen.current;
+      pendingScreen.current = null;
+      openScreen(screen);
+    }
+  };
 
   useEffect(() => {
     const setup = async () => {
@@ -64,13 +93,14 @@ export default function App() {
 
     setup();
 
-    // Listener for when user taps on notification
-    responseListener.current = Notifications.addNotificationResponseReceivedListener(response => {
-      const data = response.notification.request.content.data as { screen?: string } | undefined;
-      if (data?.screen && navigationRef.isReady()) {
-        navigationRef.navigate(data.screen, data);
-      }
-    });
+    // App opened by tapping a notification (cold start)
+    const launchResponse = Notifications.getLastNotificationResponse();
+    if (launchResponse) {
+      handleNotificationResponse(launchResponse);
+    }
+
+    // Listener for when user taps on notification while the app is running
+    responseListener.current = Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
 
     return () => {
       if (responseListener.current) {
@@ -87,7 +117,7 @@ export default function App() {
         <StatusScreen text="Mizan hazırlanıyor..." loading />
       ) : (
         <AppDialogHost>
-          <ThemedNavigation>
+          <ThemedNavigation onReady={handleNavigationReady}>
             <RootNavigator />
           </ThemedNavigation>
         </AppDialogHost>

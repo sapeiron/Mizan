@@ -1,11 +1,60 @@
-import * as FileSystem from 'expo-file-system';
+// SDK 54 moved this API (documentDirectory, EncodingType, read/writeAsStringAsync) to /legacy
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { getDB, clearAllData } from '../database/db';
 import { toLocalDateString } from '../utils/format';
+import { NotificationService } from './NotificationService';
 
-// Workaround for potential type definition mismatches in expo-file-system
-const FS = FileSystem as any;
+/**
+ * Schedules fresh notifications for imported records whose reminder is still
+ * in the future, and clears notification_id on all others.
+ * Texts mirror the ones used in ExpenseScreen / DebtsScreen.
+ */
+const rescheduleReminders = async () => {
+    const db = getDB();
+    const now = new Date().toISOString();
+
+    await db.execAsync('UPDATE transactions SET notification_id = NULL; UPDATE debts SET notification_id = NULL;');
+
+    const expenses = await db.getAllAsync<{ id: string; note: string | null; reminder_date: string }>(
+        `SELECT id, note, reminder_date FROM transactions
+         WHERE type = 'EXPENSE' AND deleted_at IS NULL AND reminder_date > ?`,
+        [now]
+    );
+    for (const t of expenses) {
+        try {
+            const notifId = await NotificationService.scheduleNotification(
+                'Ödeme Hatırlatması',
+                `${t.note || 'Gider'} için ödeme zamanı yaklaşıyor.`,
+                new Date(t.reminder_date),
+                { screen: 'Dashboard' }
+            );
+            await db.runAsync('UPDATE transactions SET notification_id = ? WHERE id = ?', [notifId, t.id]);
+        } catch (e) {
+            console.warn('Failed to reschedule expense reminder', t.id, e);
+        }
+    }
+
+    const debts = await db.getAllAsync<{ id: string; contact_name: string; type: string; reminder_date: string }>(
+        `SELECT id, contact_name, type, reminder_date FROM debts
+         WHERE is_settled = 0 AND reminder_date > ?`,
+        [now]
+    );
+    for (const d of debts) {
+        try {
+            const notifId = await NotificationService.scheduleNotification(
+                'Ödeme Hatırlatması',
+                `${d.contact_name} için ödeme zamanı yaklaşıyor.`,
+                new Date(d.reminder_date),
+                { screen: 'Debts', type: d.type }
+            );
+            await db.runAsync('UPDATE debts SET notification_id = ? WHERE id = ?', [notifId, d.id]);
+        } catch (e) {
+            console.warn('Failed to reschedule debt reminder', d.id, e);
+        }
+    }
+};
 
 export const BackupService = {
     /**
@@ -41,12 +90,12 @@ export const BackupService = {
             // 3. Define file path
             const dateStr = toLocalDateString(new Date());
             const fileName = `mizan-backup-${dateStr}.json`;
-            const fileUri = FS.documentDirectory + fileName;
+            const fileUri = FileSystem.documentDirectory + fileName;
 
             // 4. Write data to file
             const jsonString = JSON.stringify(backupData, null, 2);
-            await FS.writeAsStringAsync(fileUri, jsonString, {
-                encoding: FS.EncodingType.UTF8
+            await FileSystem.writeAsStringAsync(fileUri, jsonString, {
+                encoding: FileSystem.EncodingType.UTF8
             });
 
             // 5. Share the file
@@ -85,7 +134,7 @@ export const BackupService = {
             const fileUri = result.assets[0].uri;
 
             // 2. Read and Parse
-            const fileContent = await FS.readAsStringAsync(fileUri);
+            const fileContent = await FileSystem.readAsStringAsync(fileUri);
             const backupData = JSON.parse(fileContent);
 
             // 3. Validate
@@ -139,12 +188,17 @@ export const BackupService = {
                 }
 
                 await db.execAsync('COMMIT;');
-                return true;
 
             } catch (err) {
                 await db.execAsync('ROLLBACK;');
                 throw err;
             }
+
+            // Old reminders belong to the replaced data, and imported
+            // notification ids are not valid on this device.
+            await NotificationService.cancelAll();
+            await rescheduleReminders();
+            return true;
 
         } catch (error) {
             console.error('Import failed:', error);

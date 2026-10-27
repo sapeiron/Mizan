@@ -2,6 +2,20 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Faz 1 / Adım 3: Bildirim düzeltmeleri (BUG-05, 06, 07) + TD-06
+
+- **BUG-05:** `App.tsx` bildirime dokunulunca `navigate('Root', { screen })` (RN Navigation 7 iç içe ekrana çıplak adla gitmez; `@react-navigation/core` 7.14.0'da `navigationInChildEnabled = false` doğrulandı). Uygulama kapalıyken dokunma: `Notifications.getLastNotificationResponse()`; navigasyon hazır değilse ekran `pendingScreen`'de bekler, `NavigationContainer.onReady`'de açılır; yanıt `clearLastNotificationResponse()` ile temizlenir.
+- **BUG-06:** `NotificationService.scheduleNotification` geçmiş tarihte hata fırlatır (eski: 5 sn sonra tetikle). Gider ve Borç formları kaydetmeden önce "Geçersiz hatırlatma" uyarısı verir.
+- **BUG-07:** `NotificationService.cancelAll()`. `clearAllData` önce tüm bildirimleri iptal eder. `importData` commit'ten sonra iptal eder ve gelecek tarihli gider/borç hatırlatmalarını yeniden kurup yeni `notification_id`'leri yazar.
+- **TD-06:** `.gitignore` += `.gradle/`, `.idea/`.
+- **Doğrulama:** `tsc` temiz; cihazda uygulama yeniden yüklendi, DB init başarılı. Bildirim yönlendirmesi kullanıcı testi bekliyor.
+- **Test sırasında bulunan iki hata (aynı adımda düzeltildi):**
+  - BUG-15: Hatırlatma seçiminde çökme (`mode="datetime"` Android'de yok). Yeni `src/core/utils/pickDateTime.ts` -> `pickDateTimeAndroid` (tarih + saat diyaloğu, `minimumDate` şimdi). Gider ve Borç ekranları Android'de bunu, iOS'ta inline picker'ı kullanır.
+  - BUG-16: Yedek dışa aktarma bozuktu. `BackupService` artık `expo-file-system/legacy` kullanıyor; `as any` kaldırıldı, `tsc` gerçek tiplerle temiz.
+  - Uygulama `adb am force-stop` + `monkey` ile yeniden başlatıldı; DB init başarılı.
+  - Kullanıcı testi: dışa aktarma çalışıyor (BUG-16 doğrulandı). Hatırlatma bildirimi geç geldi (uygulama açılınca) -> BUG-17.
+  - BUG-17: `app.json` `android.permissions: ["android.permission.USE_EXACT_ALARM"]`; `npm uninstall @react-native-picker/picker react-native-linear-gradient` (TD-05); `npx expo prebuild -p android --no-install` ile manifest güncellendi. Native rebuild (`npx expo run:android`) kullanıcıda.
+
 ## 2026-10-27 — Faz 1 / Adım 2: Sürümlü migration altyapısı (TD-02)
 
 - **Ne:** Yeni `src/core/database/migrations.ts` (`runMigrations`, `LATEST_SCHEMA_VERSION`). v1 = mevcut taban şema + eski try/catch `ALTER` sütunları (`PRAGMA table_info` kontrolüyle). `db.ts`'teki şema SQL'i ve try/catch blokları kaldırıldı.

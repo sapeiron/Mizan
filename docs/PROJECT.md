@@ -24,7 +24,9 @@ Sahibinin kendi bütçesini yönettiği kişisel mobil uygulama. Hedef görünü
 | Yedek | `expo-file-system` + `expo-sharing` + `expo-document-picker` (JSON) |
 | Tema | Kendi `ThemeContext`'i + `AsyncStorage` (`APP_THEME` anahtarı) |
 | İkon | `@expo/vector-icons` (Ionicons) |
-| Kullanılmayan bağımlılık | `react-native-linear-gradient` (hiçbir yerde import edilmiyor) |
+| Android izinleri | `app.json` `android.permissions`: `USE_EXACT_ALARM` (hatırlatmalar zamanında çalsın diye) |
+
+Native değişiklik akışı (`app.json`, native paket ekle/çıkar): `npx expo prebuild -p android --no-install` (mevcut `android/`'ı günceller) -> Metro'yu durdur -> `npx expo run:android`. `android/` gitignore'da; elle düzenleme yapma, her şey `app.json`/config plugin üzerinden.
 
 Çalıştırma: `npx expo run:android` (native build, fiziksel cihaz: Samsung Galaxy S23 `SM_S911B`, USB). `adb` PATH'te değil: `$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe`. Git: çalışma dalı `dev`, kararlı dal `main`. `android/` ve `ios/` gitignore'da (prebuild ile üretilir). Paket adı: `com.shambaiia.Mizan`. EAS projectId `app.json`'da.
 
@@ -42,6 +44,7 @@ src/
     theme/colors.ts           lightColors / darkColors (yalnızca Dashboard kullanıyor)
     theme/ThemeContext.tsx    light | dark | system
   core/utils/format.ts        toLocalDateString, parseAmount
+  core/utils/pickDateTime.ts  pickDateTimeAndroid (Android'de datetime modu yok: tarih + saat diyaloğu)
   components/
     SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)
     AppDialog.tsx             AppDialogHost + AppAlert.alert (Alert.alert yerine, temalı)
@@ -90,4 +93,6 @@ Aylık sorgular `date LIKE 'YYYY-MM%'` ile yapılıyor. Para birimleri arası ç
 - Bildirime tıklayınca `data.screen` ile `navigationRef.navigate` çağrılır.
 - Kullanıcı mesajları `AppAlert.alert` ile (native `Alert` kullanılmaz).
 - Temalı ekran deseni: `const { colors } = useTheme(); const styles = createStyles(colors);` + dosya sonunda `createStyles = (colors: ThemeColors) => StyleSheet.create(...)`.
+- Platform tuzakları: `DateTimePicker` `mode="datetime"` Android'de yok (çöker) -> `pickDateTimeAndroid`. `expo-file-system` eski API'si (`documentDirectory`, `EncodingType`, `read/writeAsStringAsync`) `expo-file-system/legacy`'den import edilir. Hataları gizleyen `as any` kullanma.
+- Hata ayıklama: `adb logcat -d -s ReactNativeJS:V` JS log/hatalarını gösterir; uygulamayı yeniden başlatma: `adb shell am force-stop com.shambaiia.Mizan` + `adb shell monkey -p com.shambaiia.Mizan -c android.intent.category.LAUNCHER 1`.
 - Cihaz doğrulaması: `adb exec-out screencap -p > scratchpad/x.png` ile ekran görüntüsü alınıp okunabilir; telefon kullanıcının elindeyse uygulamayı uzaktan sürmeden önce sor.

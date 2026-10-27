@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import { runMigrations } from './migrations';
+import { NotificationService } from '../services/NotificationService';
 
 // Database name
 const DB_NAME = 'mizan.db';
@@ -71,6 +72,9 @@ const seedCategories = async () => {
  */
 export const clearAllData = async () => {
   try {
+    // Reminders of deleted records must not fire
+    await NotificationService.cancelAll();
+
     await db.execAsync(`
             DELETE FROM transactions;
             DELETE FROM debts;

@@ -5,7 +5,9 @@ import { BarChart } from 'react-native-gifted-charts';
 import { IncomeService } from '../features/transactions/services/IncomeService';
 import { ExpenseService } from '../features/transactions/services/ExpenseService';
 import { IncomeSummary, ExpenseSummary } from '../features/transactions/types';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../core/theme/ThemeContext';
+import { ThemeColors } from '../core/theme/colors';
 
 // Helper to map Gold Types to readable labels
 const GOLD_LABELS: Record<string, string> = {
@@ -236,11 +238,13 @@ export const DashboardScreen = () => {
         <View style={styles.container}>
             {/* Header with Month Selector */}
             <View style={styles.header}>
-                <Text style={styles.headerSubtitle}>Genel Bakış</Text>
-
                 <View style={styles.monthSelector}>
-                    <TouchableOpacity onPress={handlePrevMonth} style={styles.monthButton}>
-                        <Text style={styles.monthButtonText}>{'<'}</Text>
+                    <TouchableOpacity
+                        onPress={handlePrevMonth}
+                        style={styles.monthButton}
+                        accessibilityLabel="Önceki ay"
+                    >
+                        <Ionicons name="chevron-back" size={22} color={colors.text} />
                     </TouchableOpacity>
 
                     <Text style={styles.headerTitle}>{selectedMonthName}</Text>
@@ -249,8 +253,13 @@ export const DashboardScreen = () => {
                         onPress={handleNextMonth}
                         style={[styles.monthButton, isNextDisabled() && styles.monthButtonDisabled]}
                         disabled={isNextDisabled()}
+                        accessibilityLabel="Sonraki ay"
                     >
-                        <Text style={[styles.monthButtonText, isNextDisabled() && styles.monthButtonTextDisabled]}>{'>'}</Text>
+                        <Ionicons
+                            name="chevron-forward"
+                            size={22}
+                            color={isNextDisabled() ? colors.textTertiary : colors.text}
+                        />
                     </TouchableOpacity>
                 </View>
             </View>
@@ -279,6 +288,8 @@ export const DashboardScreen = () => {
                                     height={180}
                                     spacing={60}
                                     initialSpacing={20}
+                                    xAxisLabelTextStyle={{ color: colors.chartLabel }}
+                                    yAxisTextStyle={{ color: colors.chartLabel }}
                                 />
                             </View>
                         </View>
@@ -324,7 +335,7 @@ export const DashboardScreen = () => {
     );
 };
 
-const createStyles = (colors: any) => StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: colors.background,
@@ -336,8 +347,8 @@ const createStyles = (colors: any) => StyleSheet.create({
     },
     header: {
         backgroundColor: colors.surface,
-        paddingTop: 60,
-        paddingBottom: 20,
+        paddingTop: 4,
+        paddingBottom: 16,
         paddingHorizontal: 20,
         borderBottomWidth: 1,
         borderBottomColor: colors.border,
@@ -349,46 +360,26 @@ const createStyles = (colors: any) => StyleSheet.create({
         textAlign: 'center',
         flex: 1,
     },
-    headerSubtitle: {
-        fontSize: 14,
-        color: colors.textSecondary,
-        marginBottom: 12,
-        textAlign: 'center',
-    },
     monthSelector: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.card,
+        backgroundColor: colors.surfaceMuted,
         borderRadius: 12,
-        padding: 8,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        padding: 6,
     },
     monthButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: colors.divider,
     },
     monthButtonDisabled: {
-        backgroundColor: colors.divider,
         opacity: 0.5,
     },
-    monthButtonText: {
-        fontSize: 18,
-        color: colors.text,
-        fontWeight: 'bold',
-    },
-    monthButtonTextDisabled: {
-        color: colors.textTertiary,
-    },
     scrollContent: {
+        paddingTop: 20,
         paddingHorizontal: 20,
         paddingBottom: 40,
     },

@@ -20,11 +20,12 @@ Hedef: girilen her kayıt doğru tarih ve tutarla saklanır.
 ## Faz 2 — Tasarım sistemi ve görsel yenileme
 Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır.
 - [x] `colors.ts` token'larını DESIGN_SYSTEM'e göre güncelle (2026-10-27)
-- [ ] `app.json` `userInterfaceStyle: "automatic"` (BUG-04) — native rebuild gerekir
+- [x] `app.json` `userInterfaceStyle: "automatic"` (BUG-04) — Android'de etkisiz (expo-system-ui yok), rebuild gerekmedi
 - [x] `SegmentedControl`, `AppDialog` (+ `AppAlert`) bileşenleri (öne çekildi: BUG-13 ve kullanıcı isteği)
 - [ ] Kalan ortak bileşenler: `Screen`, `Card`, `AmountText`, `Button`, `FormField`, `ListRow`, `EmptyState`, `Sheet`
 - [x] Income, Expense, Debts temaya bağlandı; header + tab bar temalı
-- [ ] Settings ve Dashboard'u taşı; çift başlık (BUG-03); TD-04 kalanı
+- [x] Settings ve Dashboard'u taşı; çift başlık (BUG-03); App/StatusBar/navigation teması
+- [ ] TD-04 kalanı (Pressable, dokunma hedefleri) — ortak `Button` bileşeniyle birlikte
 - [ ] Emoji kaldır, Pressable + ripple, dokunma hedefleri
 - Doğrulama: her ekran açık/koyu ekran görüntüsü; kontrol listesi.
 

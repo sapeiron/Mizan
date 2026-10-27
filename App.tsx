@@ -1,15 +1,50 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, ReactNode } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
-import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { StatusBar } from 'expo-status-bar';
 import { initDatabase } from './src/core/database/db';
 import { NotificationService } from './src/core/services/NotificationService';
-import { ThemeProvider } from './src/core/theme/ThemeContext';
+import { ThemeProvider, useTheme } from './src/core/theme/ThemeContext';
 import { AppDialogHost } from './src/components/AppDialog';
 
 export const navigationRef = createNavigationContainerRef<any>();
+
+/** Full-screen loading / error message that follows the app theme. */
+const StatusScreen = ({ text, loading }: { text: string; loading?: boolean }) => {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}>
+      {loading && <ActivityIndicator size="large" color={colors.primary} />}
+      <Text style={{ marginTop: 10, color: colors.text }}>{text}</Text>
+    </View>
+  );
+};
+
+/** NavigationContainer + StatusBar wired to the app theme. */
+const ThemedNavigation = ({ children }: { children: ReactNode }) => {
+  const { theme, colors } = useTheme();
+  const base = theme === 'dark' ? DarkTheme : DefaultTheme;
+  const navTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.primary,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.text,
+      border: colors.border,
+    },
+  };
+
+  return (
+    <NavigationContainer ref={navigationRef} theme={navTheme}>
+      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+      {children}
+    </NavigationContainer>
+  );
+};
 
 export default function App() {
   const [isDbInitialized, setIsDbInitialized] = useState(false);
@@ -44,31 +79,19 @@ export default function App() {
     };
   }, []);
 
-  if (error) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <Text>Hata: {error}</Text>
-      </View>
-    );
-  }
-
-  if (!isDbInitialized) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color="#2196F3" />
-        <Text style={{ marginTop: 10 }}>Mizan hazırlanıyor...</Text>
-      </View>
-    );
-  }
-
   return (
     <ThemeProvider>
-      <AppDialogHost>
-        <NavigationContainer ref={navigationRef}>
-          <StatusBar style="auto" />
-          <RootNavigator />
-        </NavigationContainer>
-      </AppDialogHost>
+      {error ? (
+        <StatusScreen text={`Hata: ${error}`} />
+      ) : !isDbInitialized ? (
+        <StatusScreen text="Mizan hazırlanıyor..." loading />
+      ) : (
+        <AppDialogHost>
+          <ThemedNavigation>
+            <RootNavigator />
+          </ThemedNavigation>
+        </AppDialogHost>
+      )}
     </ThemeProvider>
   );
 }

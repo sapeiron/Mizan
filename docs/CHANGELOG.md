@@ -2,6 +2,17 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Faz 2 / Adım 3: Ayarlar, Genel Bakış ve uygulama kabuğu teması
+
+- **Ne:**
+  - `SettingsScreen` temalı yeniden yazıldı: emoji tema butonları -> `SegmentedControl`; içe aktar butonu ikincil stil; dışa/içe aktarma handler'ları ayrı fonksiyon.
+  - `BackupService.importData` -> `Promise<boolean>`; iptalde "Başarılı" çıkmıyor (BUG-14).
+  - `DashboardScreen`: tekrar başlık ve `paddingTop: 60` kaldırıldı, `<` `>` yerine Ionicons chevron (44dp), grafik eksen yazıları temalı, `colors: any` -> `ThemeColors`.
+  - Gelir/Gider ekranlarından "Gelir Ekle"/"Gider Ekle" başlıkları kaldırıldı (BUG-03).
+  - `App.tsx`: `ThemeProvider` artık yükleme/hata ekranlarını da sarıyor; StatusBar ikon rengi temaya göre; NavigationContainer'a tema verildi (ekran geçişlerinde beyaz flaş yok).
+- **Doğrulama:** `tsc --noEmit` temiz; ekranlarda ham hex yok. Cihaz ekran görüntüsü: Genel Bakış tek başlıklı, chevron'lar doğru. Kullanıcı: Sistem modu cihazın koyu modunu doğru izliyor.
+- **Düzeltme notu:** "Sistem modu rebuild ister" tahmini yanlıştı. Native tema DayNight; `app.json` `userInterfaceStyle` Android'de `expo-system-ui` olmadan yok sayılır. Ayar yine de `"automatic"` yapıldı (tutarlılık, iOS).
+
 ## 2026-10-27 — Faz 2 (öne çekildi) / Adım 2: Seçim çipleri, temalı diyaloglar
 
 - **Neden:** Kullanıcı bildirdi: seçilen para birimi görünmüyor (BUG-13); pop-up'lar daha güzel olsun. `adb` ekran görüntüsüyle doğrulandı: telefon koyu modda (`ui_night_mode=2`), Picker metni beyaz-üstüne-beyaz.

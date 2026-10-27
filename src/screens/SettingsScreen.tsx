@@ -1,15 +1,30 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { AppAlert } from '../components/AppDialog';
+import { SegmentedControl, SegmentOption } from '../components/SegmentedControl';
 import { clearAllData } from '../core/database/db';
 import { BackupService } from '../core/services/BackupService';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../core/theme/ThemeContext';
+import { ThemeColors } from '../core/theme/colors';
+
+const THEME_OPTIONS: SegmentOption<'light' | 'dark' | 'system'>[] = [
+    { label: 'Açık', value: 'light' },
+    { label: 'Koyu', value: 'dark' },
+    { label: 'Sistem', value: 'system' },
+];
 
 export default function SettingsScreen() {
     const navigation = useNavigation<any>();
     const [loading, setLoading] = useState(false);
-    const { themeMode, setThemeMode } = useTheme();
+    const { themeMode, setThemeMode, colors } = useTheme();
+
+    const goToDashboard = () => {
+        navigation.reset({
+            index: 0,
+            routes: [{ name: 'Dashboard' }],
+        });
+    };
 
     const handleReset = () => {
         AppAlert.alert(
@@ -28,16 +43,8 @@ export default function SettingsScreen() {
                             setLoading(true);
                             await clearAllData();
                             AppAlert.alert('Başarılı', 'Tüm veriler başarıyla silindi.', [
-                                {
-                                    text: 'Tamam',
-                                    onPress: () => {
-                                        // Navigate to Dashboard to refresh state
-                                        navigation.reset({
-                                            index: 0,
-                                            routes: [{ name: 'Dashboard' }],
-                                        });
-                                    }
-                                }
+                                // Navigate to Dashboard to refresh state
+                                { text: 'Tamam', onPress: goToDashboard }
                             ], 'success');
                         } catch (error) {
                             AppAlert.alert('Hata', 'Veriler silinirken bir hata oluştu.', undefined, 'error');
@@ -52,6 +59,47 @@ export default function SettingsScreen() {
         );
     };
 
+    const handleExport = async () => {
+        try {
+            setLoading(true);
+            await BackupService.exportData();
+        } catch (error) {
+            AppAlert.alert('Hata', 'Dışa aktarma başarısız oldu.', undefined, 'error');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleImport = () => {
+        AppAlert.alert(
+            'Veriler Değiştirilecek',
+            'Mevcut tüm veriler silinip yedekten geri yüklenecek. Devam edilsin mi?',
+            [
+                { text: 'İptal', style: 'cancel' },
+                {
+                    text: 'Devam Et',
+                    onPress: async () => {
+                        try {
+                            setLoading(true);
+                            const imported = await BackupService.importData();
+                            if (!imported) return; // User cancelled file selection
+                            AppAlert.alert('Başarılı', 'Veriler başarıyla geri yüklendi.', [
+                                { text: 'Tamam', onPress: goToDashboard }
+                            ], 'success');
+                        } catch (error: any) {
+                            AppAlert.alert('Hata', error?.message || 'İçe aktarma başarısız oldu.', undefined, 'error');
+                        } finally {
+                            setLoading(false);
+                        }
+                    }
+                }
+            ],
+            'warning'
+        );
+    };
+
+    const styles = createStyles(colors);
+
     return (
         <View style={styles.container}>
             {/* Theme Selection Section */}
@@ -62,53 +110,7 @@ export default function SettingsScreen() {
                     <Text style={styles.infoText}>
                         Uygulamanın tema rengini seçin
                     </Text>
-
-                    <View style={styles.themeOptions}>
-                        <TouchableOpacity
-                            style={[
-                                styles.themeButton,
-                                themeMode === 'light' && styles.themeButtonActive
-                            ]}
-                            onPress={() => setThemeMode('light')}
-                        >
-                            <Text style={[
-                                styles.themeButtonText,
-                                themeMode === 'light' && styles.themeButtonTextActive
-                            ]}>
-                                ☀️ Açık
-                            </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[
-                                styles.themeButton,
-                                themeMode === 'dark' && styles.themeButtonActive
-                            ]}
-                            onPress={() => setThemeMode('dark')}
-                        >
-                            <Text style={[
-                                styles.themeButtonText,
-                                themeMode === 'dark' && styles.themeButtonTextActive
-                            ]}>
-                                🌙 Koyu
-                            </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[
-                                styles.themeButton,
-                                themeMode === 'system' && styles.themeButtonActive
-                            ]}
-                            onPress={() => setThemeMode('system')}
-                        >
-                            <Text style={[
-                                styles.themeButtonText,
-                                themeMode === 'system' && styles.themeButtonTextActive
-                            ]}>
-                                📱 Sistem
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
+                    <SegmentedControl options={THEME_OPTIONS} value={themeMode} onChange={setThemeMode} />
                 </View>
             </View>
 
@@ -120,71 +122,17 @@ export default function SettingsScreen() {
                         Verilerinizi yedeklemek için dışa aktarabilirsiniz. Dosya .json formatında kaydedilecektir.
                     </Text>
 
-                    <TouchableOpacity
-                        style={styles.exportButton}
-                        onPress={async () => {
-                            try {
-                                setLoading(true);
-                                await BackupService.exportData();
-                            } catch (error) {
-                                AppAlert.alert('Hata', 'Dışa aktarma başarısız oldu.', undefined, 'error');
-                            } finally {
-                                setLoading(false);
-                            }
-                        }}
-                        disabled={loading}
-                    >
-                        <Text style={styles.exportButtonText}>Verileri Dışa Aktar</Text>
+                    <TouchableOpacity style={styles.primaryButton} onPress={handleExport} disabled={loading}>
+                        <Text style={styles.primaryButtonText}>Verileri Dışa Aktar</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity
-                        style={[styles.exportButton, { marginTop: 12, backgroundColor: '#4CAF50' }]}
-                        onPress={() => {
-                            AppAlert.alert(
-                                'Veriler Değiştirilecek',
-                                'Mevcut tüm veriler silinip yedekten geri yüklenecek. Devam edilsin mi?',
-                                [
-                                    { text: 'İptal', style: 'cancel' },
-                                    {
-                                        text: 'Devam Et',
-                                        onPress: async () => {
-                                            try {
-                                                setLoading(true);
-                                                await BackupService.importData();
-                                                AppAlert.alert('Başarılı', 'Veriler başarıyla geri yüklendi.', [
-                                                    {
-                                                        text: 'Tamam',
-                                                        onPress: () => {
-                                                            navigation.reset({
-                                                                index: 0,
-                                                                routes: [{ name: 'Dashboard' }],
-                                                            });
-                                                        }
-                                                    }
-                                                ], 'success');
-                                            } catch (error: any) {
-                                                if (error?.message) {
-                                                    AppAlert.alert('Hata', error.message, undefined, 'error');
-                                                } else {
-                                                    AppAlert.alert('Hata', 'İçe aktarma başarısız oldu.', undefined, 'error');
-                                                }
-                                            } finally {
-                                                setLoading(false);
-                                            }
-                                        }
-                                    }
-                                ],
-                                'warning'
-                            );
-                        }}
-                        disabled={loading}
-                    >
-                        <Text style={styles.exportButtonText}>Verileri İçe Aktar</Text>
+                    <TouchableOpacity style={styles.secondaryButton} onPress={handleImport} disabled={loading}>
+                        <Text style={styles.secondaryButtonText}>Verileri İçe Aktar</Text>
                     </TouchableOpacity>
                 </View>
 
                 <View style={[styles.card, { marginTop: 20 }]}>
-                    <Text style={styles.warningText}>
+                    <Text style={styles.infoText}>
                         Bu işlem uygulamadaki tüm girdiğiniz verileri silecek ve uygulamayı ilk haline döndürecektir.
                     </Text>
 
@@ -194,9 +142,9 @@ export default function SettingsScreen() {
                         disabled={loading}
                     >
                         {loading ? (
-                            <ActivityIndicator color="#fff" />
+                            <ActivityIndicator color={colors.onPrimary} />
                         ) : (
-                            <Text style={styles.deleteButtonText}>Tüm Verileri Sil</Text>
+                            <Text style={styles.primaryButtonText}>Tüm Verileri Sil</Text>
                         )}
                     </TouchableOpacity>
                 </View>
@@ -209,10 +157,10 @@ export default function SettingsScreen() {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f5f5f5',
+        backgroundColor: colors.background,
         padding: 20,
     },
     section: {
@@ -221,56 +169,56 @@ const styles = StyleSheet.create({
     sectionTitle: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: '#333',
+        color: colors.text,
         marginBottom: 10,
         marginLeft: 4,
     },
     card: {
-        backgroundColor: 'white',
-        borderRadius: 12,
+        backgroundColor: colors.surface,
+        borderRadius: 16,
         padding: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        borderWidth: 1,
+        borderColor: colors.border,
     },
-
     infoText: {
         fontSize: 14,
-        color: '#666',
-        marginBottom: 20,
+        color: colors.textSecondary,
+        marginBottom: 16,
         lineHeight: 20,
     },
-    exportButton: {
-        backgroundColor: '#2196F3', // Blue
-        padding: 16,
-        borderRadius: 8,
+    primaryButton: {
+        backgroundColor: colors.primary,
+        minHeight: 48,
+        borderRadius: 10,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    exportButtonText: {
-        color: 'white',
+    primaryButtonText: {
+        color: colors.onPrimary,
         fontWeight: 'bold',
         fontSize: 16,
     },
-    warningText: {
-        fontSize: 14,
-        color: '#666',
-        marginBottom: 20,
-        lineHeight: 20,
+    secondaryButton: {
+        marginTop: 12,
+        backgroundColor: colors.surfaceMuted,
+        borderWidth: 1,
+        borderColor: colors.border,
+        minHeight: 48,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    secondaryButtonText: {
+        color: colors.text,
+        fontWeight: 'bold',
+        fontSize: 16,
     },
     deleteButton: {
-        backgroundColor: '#D32F2F', // Red color for danger
-        padding: 16,
-        borderRadius: 8,
+        backgroundColor: colors.error,
+        minHeight: 48,
+        borderRadius: 10,
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    deleteButtonText: {
-        color: 'white',
-        fontWeight: 'bold',
-        fontSize: 16,
     },
     footer: {
         position: 'absolute',
@@ -280,32 +228,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     version: {
-        color: '#aaa',
+        color: colors.textTertiary,
         fontSize: 12,
-    },
-    themeOptions: {
-        flexDirection: 'row',
-        gap: 10,
-    },
-    themeButton: {
-        flex: 1,
-        padding: 14,
-        borderRadius: 8,
-        alignItems: 'center',
-        backgroundColor: '#f0f0f0',
-        borderWidth: 2,
-        borderColor: 'transparent',
-    },
-    themeButtonActive: {
-        backgroundColor: '#E3F2FD',
-        borderColor: '#2196F3',
-    },
-    themeButtonText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#666',
-    },
-    themeButtonTextActive: {
-        color: '#2196F3',
     },
 });

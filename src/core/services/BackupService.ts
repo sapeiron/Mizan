@@ -68,8 +68,9 @@ export const BackupService = {
     /**
      * Imports data from a user-selected JSON file.
      * Validates structure, clears DB, and repopulates tables.
+     * Returns false if the user cancelled file selection.
      */
-    importData: async (): Promise<void> => {
+    importData: async (): Promise<boolean> => {
         try {
             // 1. Pick a file
             const result = await DocumentPicker.getDocumentAsync({
@@ -78,7 +79,7 @@ export const BackupService = {
             });
 
             if (result.canceled) {
-                return; // User cancelled
+                return false; // User cancelled
             }
 
             const fileUri = result.assets[0].uri;
@@ -138,6 +139,7 @@ export const BackupService = {
                 }
 
                 await db.execAsync('COMMIT;');
+                return true;
 
             } catch (err) {
                 await db.execAsync('ROLLBACK;');

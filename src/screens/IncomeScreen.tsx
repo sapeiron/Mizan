@@ -148,8 +148,6 @@ export default function IncomeScreen() {
 
     return (
         <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <Text style={styles.title}>Gelir Ekle</Text>
-
             <Text style={styles.label}>Tutar</Text>
             <TextInput
                 style={styles.input}
@@ -243,12 +241,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     content: {
         padding: 16,
         paddingBottom: 40,
-    },
-    title: {
-        fontSize: 22,
-        fontWeight: '600',
-        marginBottom: 20,
-        color: colors.text,
     },
     label: {
         fontSize: 14,

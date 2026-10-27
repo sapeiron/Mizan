@@ -59,19 +59,21 @@ const rescheduleReminders = async () => {
 export const BackupService = {
     /**
      * Exports all core data (Transactions, Debts, Categories, Accounts,
-     * Transfers) to a JSON file and prompts the user to share/save it.
+     * Transfers, Investments) to a JSON file and prompts the user to
+     * share/save it. Cached rates are not exported (refetched anyway).
      */
     exportData: async (): Promise<void> => {
         try {
             const db = getDB();
 
             // 1. Fetch all data concurrently
-            const [transactions, categories, debts, accounts, transfers] = await Promise.all([
+            const [transactions, categories, debts, accounts, transfers, investments] = await Promise.all([
                 db.getAllAsync('SELECT * FROM transactions'),
                 db.getAllAsync('SELECT * FROM categories'),
                 db.getAllAsync('SELECT * FROM debts'),
                 db.getAllAsync('SELECT * FROM accounts'),
-                db.getAllAsync('SELECT * FROM transfers')
+                db.getAllAsync('SELECT * FROM transfers'),
+                db.getAllAsync('SELECT * FROM investment_transactions')
             ]);
 
             // 2. Prepare JSON structure
@@ -87,7 +89,8 @@ export const BackupService = {
                     categories,
                     debts,
                     accounts,
-                    transfers
+                    transfers,
+                    investments
                 }
             };
 
@@ -152,6 +155,7 @@ export const BackupService = {
             // Backups made before accounts existed have no such arrays
             const accounts: any[] = Array.isArray(backupData.data.accounts) ? backupData.data.accounts : [];
             const transfers: any[] = Array.isArray(backupData.data.transfers) ? backupData.data.transfers : [];
+            const investments: any[] = Array.isArray(backupData.data.investments) ? backupData.data.investments : [];
 
             // 4. Import to DB
             // We use clearAllData which deletes everything and reseeds defaults.
@@ -170,6 +174,7 @@ export const BackupService = {
                     DELETE FROM debts;
                     DELETE FROM categories;
                     DELETE FROM transfers;
+                    DELETE FROM investment_transactions;
                     DELETE FROM accounts;
                 `);
 
@@ -186,6 +191,14 @@ export const BackupService = {
                     await db.runAsync(
                         `INSERT INTO transfers (id, from_account_id, to_account_id, amount, to_amount, date, note, created_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                         [tr.id, tr.from_account_id, tr.to_account_id, tr.amount, tr.to_amount, tr.date, tr.note ?? null, tr.created_at, tr.deleted_at ?? null]
+                    );
+                }
+
+                // Insert Investment transactions (after accounts, which they reference)
+                for (const it of investments) {
+                    await db.runAsync(
+                        `INSERT INTO investment_transactions (id, asset, side, quantity, unit_price, date, account_id, note, created_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [it.id, it.asset, it.side, it.quantity, it.unit_price, it.date, it.account_id ?? null, it.note ?? null, it.created_at, it.deleted_at ?? null]
                     );
                 }
 

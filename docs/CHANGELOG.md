@@ -2,6 +2,17 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-28 — Faz 5a: Yatırımlar ve canlı kurlar
+
+- **API doğrulaması:** Truncgil v4 tüm 7 varlığı sayısal veriyor (v3 ile aynı değerler); v4'te JPY 100× hatalı (kullanmıyoruz). fawazahmed0 yedek çalışıyor (gram altın ~%1 düşük, piyasa primi yok). İnternet izni manifestte var.
+- **Ne:**
+  - Migration **v5**: `investment_transactions` (CHECK'li varlık/yön, quantity>0, FK hesap), `rates`.
+  - `features/accounts/investmentAssets.ts`, `investmentCalc.ts` (saf), `services/RateService.ts`, `services/InvestmentService.ts`, `components/InvestmentForm.tsx`, `components/InvestmentsSection.tsx`; `AssetsScreen` yer tutucusu yerine bölüm.
+  - `AccountService.BALANCE_SQL` yatırım alım/satımını dahil ediyor. Yedek ve `clearAllData` `investment_transactions`'ı kapsıyor (FK sırası: hesaplardan önce).
+- **Cihazda bulunan sorun:** Truncgil isteği telefonda `JSON Parse error: Unexpected end of input` verdi; curl ile 15 istekte 8'i yanıtsız (aralıklı). Ayrıca yanıt `Cache-Control: max-age=315360000`. Düzeltme: 3 deneme (0,8 sn / 1,6 sn bekleme), `?_=<zaman>` + `Cache-Control: no-cache`, yedek kaynak taze Truncgil fiyatını ezmez, ekran önce önbelleği gösterir.
+- **Doğrulama:** `tsc` temiz; tsx: ortalama maliyet (6200), gerçekleşen K/Z (4800), 0,1+0,2−0,3 gr = 0, gerçek API JSON'undan 7/4 varlık ayrıştırma, bozuk JSON -> boş. Node: v5 migration, bakiye 100000−60000+26000=66000 (silinmiş hariç), geçersiz varlık/0 miktar reddi. Cihaz: önce yedek kaynak (yaklaşık etiketiyle), Yenile sonrası Truncgil'den 7 fiyat ekran görüntüsüyle doğrulandı.
+- **Not:** İki düzenlemede yine "önce tanım, sonra kullanım" sırası çiğnendi (kısa süreli hata ekranı olabilir).
+
 ## 2026-10-28 — Faz 4b-2: Transfer ve hesap detayı
 
 - **Ne:**

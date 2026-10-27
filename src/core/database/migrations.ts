@@ -147,6 +147,39 @@ const MIGRATIONS: Migration[] = [
         await addColumnIfMissing(db, 'transactions', 'account_id', 'TEXT');
         await db.execAsync('CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions (account_id);');
     },
+
+    // v5 — Investments (gold, silver, foreign currency) and cached market rates.
+    // Holdings and average cost are derived from investment_transactions.
+    // A transaction may move TRY in/out of a TRY account (quantity × unit_price).
+    async (db) => {
+        await db.execAsync(`
+            CREATE TABLE IF NOT EXISTS investment_transactions (
+                id TEXT PRIMARY KEY NOT NULL,
+                asset TEXT NOT NULL CHECK (asset IN
+                    ('USD', 'EUR', 'GOLD_GRAM', 'GOLD_CEYREK', 'GOLD_YARIM', 'GOLD_TAM', 'SILVER_GRAM')),
+                side TEXT NOT NULL CHECK (side IN ('BUY', 'SELL')),
+                quantity REAL NOT NULL CHECK (quantity > 0),
+                unit_price REAL NOT NULL CHECK (unit_price >= 0), -- TRY per unit
+                date TEXT NOT NULL,
+                account_id TEXT,
+                note TEXT,
+                created_at TEXT DEFAULT (datetime('now')),
+                deleted_at TEXT,
+                FOREIGN KEY (account_id) REFERENCES accounts (id)
+            );
+
+            -- Last known TRY price per asset (one row each, overwritten on refresh)
+            CREATE TABLE IF NOT EXISTS rates (
+                asset TEXT PRIMARY KEY NOT NULL,
+                buying REAL NOT NULL,
+                selling REAL NOT NULL,
+                change_pct REAL,
+                source TEXT NOT NULL,
+                provider_time TEXT,
+                fetched_at TEXT NOT NULL
+            );
+        `);
+    },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

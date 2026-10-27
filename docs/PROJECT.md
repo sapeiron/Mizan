@@ -58,6 +58,12 @@ src/
   features/accounts/
     services/AccountService.ts      getAccounts/getAccount (bakiye hesaplı), add, update (bakiye düzeltme), archive
     services/TransferService.ts     addTransfer, deleteTransfer (soft), getAccountMovements (işlem + transfer UNION ALL)
+    services/RateService.ts         getCachedRates, refreshRates (Truncgil retry -> yedek), getRates (30 dk)
+    services/InvestmentService.ts   getHoldings, getTransactions(asset), addTransaction (satış ≤ eldeki, TL hesap), deleteTransaction (sonraki satışı bozmuyorsa)
+    investmentAssets.ts             INVESTMENT_ASSETS (etiket, birim, ondalık, ikon, Truncgil anahtarı), ASSET_ORDER, formatQuantity, roundQuantity
+    investmentCalc.ts               Saf: computeHoldings, parseTruncgil, parseFallbackRates (Node/tsx ile test edilir)
+    components/InvestmentForm.tsx   Al/Sat, varlık ızgarası, miktar, birim fiyat (piyasa önerisi), toplam, TL hesap, tarih
+    components/InvestmentsSection.tsx Varlıklar'daki yatırım bloğu: portföy, pozisyonlar, güncel fiyatlar + Yenile
     components/AccountForm.tsx      Tam ekran hesap ekle/düzenle/arşivle modalı
     components/TransferForm.tsx     Nereden/Nereye, farklı para biriminde iki tutar, tarih, not
   features/transactions/
@@ -90,17 +96,21 @@ Para tutarları `REAL`. Tarihler `TEXT`. ID'ler `TEXT` (UUID, `expo-crypto`). `P
   - Seed: 14 varsayılan (bkz. `DEFAULT_CATEGORIES`); UI: `CategoryPicker` ile zorunlu seçim
 - **transactions**: `id`, `amount`, `currency_code` FK, `gold_type` (gram|ceyrek|yarim|tam|NULL), `category_id` FK, `note`, `date` (YYYY-MM-DD), `type` (INCOME|EXPENSE), `due_date`, `reminder_date`, `notification_id`, `debt_id` (v3, FK'sız), `created_at`, `updated_at`, `deleted_at` (soft delete)
 - **accounts** (v4): `id`, `name`, `type` (BANK|CASH|CREDIT_CARD), `currency_code` (TRY|USD|EUR; altın hesap değil, yatırım), `opening_balance`, `credit_limit`, `statement_day`, `due_day` (1–31, yalnız kart), `is_archived`, zaman damgaları
+- **investment_transactions** (v5): `id`, `asset` (USD|EUR|GOLD_GRAM|GOLD_CEYREK|GOLD_YARIM|GOLD_TAM|SILVER_GRAM), `side` (BUY|SELL), `quantity` (>0; gr/adet/döviz birimi), `unit_price` (TRY), `date`, `account_id` FK (yalnız TL hesabı), `note`, `created_at`, `deleted_at`
+- **rates** (v5): `asset` PK, `buying`, `selling` (TRY), `change_pct`, `source` (truncgil|currency-api), `provider_time`, `fetched_at`. Yedeğe alınmaz.
 - **transfers** (v4): `id`, `from_account_id` FK, `to_account_id` FK, `amount` (kaynak para birimi), `to_amount` (hedef para birimi; aynıysa eşit), `date`, `note`, `created_at`, `deleted_at`. Gelir/gider değildir, aylık raporlara girmez. Kart borcu ödemesi = bankadan karta transfer.
 
 SQLite tuzağı: `UNION ALL` sorgusunda `ORDER BY` yalnız takma adlı (`AS`) sonuç sütunlarını eşler; `t.created_at` yerine `t.created_at AS created_at` yaz.
 - **debts**: `id`, `contact_name`, `amount`, `remaining_amount`, `currency_code` FK, `gold_type`, `type` (OWE|RECEIVABLE), `due_date`, `reminder_date`, `notification_id`, `note`, `is_settled`, `settled_at`, zaman damgaları
   - Ayrı ödeme tablosu yok; ödemeler `transactions` içinde `debt_id` ile tutulur (v3'ten itibaren).
 
-**Şema sürümü: v4** (`PRAGMA user_version`). v1 taban şema; v2 kategori ikon düzeltmesi; v3 `transactions.debt_id` + `cat_debt_collection`; v4 `accounts`, `transfers`, `transactions.account_id`.
+**Şema sürümü: v5** (`PRAGMA user_version`). v1 taban şema; v2 kategori ikon düzeltmesi; v3 `transactions.debt_id` + `cat_debt_collection`; v4 `accounts`, `transfers`, `transactions.account_id`; v5 `investment_transactions`, `rates`.
 
 İşlem-hesap kuralı: hesaplı işlemin para birimi = hesabın para birimi (formda hesap seçilince para birimi kilitlenir); altın işlemleri hesapsız (`account_id` NULL). Arşivlenmiş hesabın eski işlemi düzenlenirken o hesap seçici listesine eklenir.
 
-Hesap bakiyesi **saklanmaz**, hesaplanır (`AccountService` `BALANCE_SQL`): `opening_balance + Σgelir − Σgider + Σtransfer giriş(to_amount) − Σtransfer çıkış(amount)`, silinmişler hariç. Kredi kartı borcu = negatif bakiye (UI pozitif "borç" gösterir). Bakiye düzeltme = `opening_balance`'ı farkla kaydırma. Hesaplar silinmez, arşivlenir.
+Hesap bakiyesi **saklanmaz**, hesaplanır (`AccountService` `BALANCE_SQL`): `opening_balance + Σgelir − Σgider + Σtransfer giriş(to_amount) − Σtransfer çıkış(amount) − Σyatırım alımı(q×p) + Σyatırım satışı(q×p)`, silinmişler hariç.
+
+Yatırımlar: pozisyon/ortalama maliyet `investment_transactions`'tan hesaplanır (`investmentCalc.computeHoldings`, ortalama maliyet yöntemi). Değerleme `rates.buying` ile (K7). Kurlar `RateService`: önbellek 30 dk taze; Truncgil başarısızsa yedek kaynak yalnız Truncgil fiyatı 24 saatten eski varlıkları günceller. Kredi kartı borcu = negatif bakiye (UI pozitif "borç" gösterir). Bakiye düzeltme = `opening_balance`'ı farkla kaydırma. Hesaplar silinmez, arşivlenir.
 
 Borç nakit akışı: `DebtsService.addPayment(id, amount, accountId?)` ödenen tutar kadar işlem ekler; kalanın tamamı girilirse borç kapanır ("Ödendi İşaretle/Tahsil Et" ödeme modalını kalanla dolu açar; ayrı `settleDebt` yok) (OWE -> EXPENSE `cat_debt`, RECEIVABLE -> INCOME `cat_debt_collection`, not: "<kişi> · borç ödemesi/alacak tahsilatı", `debt_id`). `debt_id`'li işlem Gelir/Gider ekranında düzenlenmez; silmek = `revertPayment` (işlem soft-delete + borç `remaining_amount` geri, yeniden açılır).
 
@@ -108,6 +118,7 @@ Varsayılan kategoriler `db.ts` `DEFAULT_CATEGORIES` (sabit id'ler, Ionicons adl
 
 Migration: `src/core/database/migrations.ts` -> `MIGRATIONS[i]` sürümü i'den i+1'e çıkarır; her biri sürüm artışıyla birlikte tek transaction'da çalışır. `initDatabase` sırası: `PRAGMA foreign_keys = ON` -> `runMigrations` -> seed. Uygulamadan yeni bir DB sürümüyle karşılaşılırsa hata fırlatır.
 - Şema değişikliği = listeye **yeni** migration ekle; yayınlanmış migration'ı asla düzenleme.
+- Saf modüllerin (uzantısız/klasör import'lu) testi: `npx --yes tsx@4.19.2 test.mts` ve test dosyasında `import * as ns from '...'; const m = (ns as any).default ?? ns;` (proje CJS sayılıyor).
 - Test yöntemi: `migrations.ts` yalnızca `import type` kullanır; Node 25'te `node --experimental-strip-types` + `node:sqlite` shim ile çalıştırılabilir (örnek: v0 sahte DB, boş DB, cihaz kopyası). Cihaz DB kopyası: `adb exec-out run-as com.shambaiia.Mizan cat files/SQLite/mizan.db > x.db` (kişisel veri: işten sonra sil).
 
 Aylık sorgular `date LIKE 'YYYY-MM%'` ile yapılıyor. Para birimleri arası çevrim yok; özetler `(currency_code, gold_type)` bazında gruplanıyor.

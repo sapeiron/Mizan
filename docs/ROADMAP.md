@@ -55,11 +55,16 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [x] Hesap detayı: hareketler (işlemler + transferler), transfer silme
 - Not: hesap kartına dokun = detay, basılı tut = düzenle. Transferler aylık gelir/gider raporlarına girmez (doğru: para el değiştirmiyor).
 
-## Faz 5 — Yatırımlar (kapsam kesinleşti, bkz. Kararlar K2, K3)
-- [ ] Varlık türleri: **altın** (gram, çeyrek, yarım, tam), **gümüş** (gram), **döviz** (USD, EUR; liste genişletilebilir). Hisse/fon/kripto/mevduat kapsam dışı.
-- [ ] `investment_transactions` tablosu (alış/satış, varlık, miktar, birim fiyat TRY, tarih) — pozisyon ve ortalama maliyet bundan hesaplanır
-- [ ] `RateService`: ücretsiz API'den kur/fiyat çekme, SQLite'ta önbellek (`rates` tablosu, son güncelleme zamanı), çevrimdışıyken son bilinen değer
-- [ ] Portföy ekranı: miktar, ortalama maliyet, güncel değer, kâr/zarar (FEAT-02)
+## Faz 5 — Yatırımlar (kapsam kesinleşti, bkz. Kararlar K2, K3, K7)
+### 5a ✅ (2026-10-28, kullanıcı doğruladı)
+- [x] Varlık türleri: **altın** (gram, çeyrek, yarım, tam), **gümüş** (gram), **döviz** (USD, EUR). Hisse/fon/kripto/mevduat kapsam dışı.
+- [x] Migration v5: `investment_transactions` (alış/satış, miktar, TRY birim fiyat, isteğe bağlı TL hesabı) + `rates` önbelleği
+- [x] `RateService`: Truncgil v4 (3 deneme, önbellek kırma) -> yedek fawazahmed0; 30 dk tazelik; çevrimdışı son değer
+- [x] Varlıklar'da yatırım bölümü: portföy değeri/maliyet/K-Z, pozisyonlar, güncel fiyatlar tablosu, Yenile; `InvestmentForm` (Al/Sat)
+- [x] Yatırım işlemi TL hesabı bakiyesini etkiler; yedek/veri silme kapsıyor
+### 5b
+- [ ] Yatırım detay ekranı: işlem geçmişi, silme (`deleteTransaction` hazır), gerçekleşmiş K/Z
+- [ ] Hesap detayında yatırım hareketleri (bakiyeye etki ediyor ama listede görünmüyor)
 
 ## Faz 6 — Kredi kartı taksitleri (kapsam kesinleşti, bkz. Karar K4)
 - [ ] `installment_plans` (kart hesabı, açıklama, toplam tutar, taksit sayısı, ilk taksit ayı) + `installments` satırları (ay, tutar, ödendi)
@@ -81,12 +86,13 @@ Bottom tab en fazla 5 sekme. Yeni bölümlerle önerilen yapı (Faz 2–4 arası
 - **K2 (2026-10-27)** Kur/fiyatlar ücretsiz, anahtarsız bir API'den otomatik çekilir. Uygulama "offline-first" kalır: fiyat yoksa son önbellek gösterilir.
   - Aday 1: Truncgil Finans (`finans.truncgil.com`) — TRY bazlı döviz + gram/çeyrek/yarım/tam altın + gümüş piyasa fiyatı tek istekte. Türk altın türleri için en uygun.
   - Aday 2 (yedek): fawazahmed0 currency-api (jsDelivr CDN) — USD/EUR/XAU/XAG; çeyrek vb. ons fiyatından hesaplanmak zorunda (piyasa primi yok).
-  - Faz 5 başında her iki API'nin güncel yanıt şekli doğrulanacak, sonra kesinleşecek.
+  - **Doğrulandı 2026-10-28:** Truncgil v4 `https://finans.truncgil.com/v4/today.json` (sayısal `Buying/Selling/Change`; anahtarlar `USD, EUR, GRA, CEYREKALTIN, YARIMALTIN, TAMALTIN, GUMUS`; `Update_Date`). v4'te bazı dövizler (JPY) 100× hatalı -> sadece kullandığımız anahtarlar, >0 kontrolü. İstekler aralıklı boş/yanıtsız dönüyor, `Cache-Control` 10 yıl -> retry + `?_=` + no-cache. Yedek: `cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/try.json` (TRY başına birim; altın/gümüş ons -> gram /31.1034768); son 24 saatte Truncgil fiyatı olan varlığı ezmez.
 - **K3 (2026-10-27)** Yatırım türleri yalnızca kıymetli madenler (altın, gümüş) ve döviz.
 - **K4 (2026-10-27)** Taksit = yalnızca kredi kartı taksiti. Banka kredisi yok. Kredi kartı Faz 4'te hesap türü olarak gelir; taksit planları karta bağlanır.
 
 - **K5 (2026-10-27)** Navigasyon: `Özet · İşlemler · Varlıklar · Borçlar · Ayarlar`. Gelir ve Gider tek "İşlemler" sekmesinde (üstte Gelir/Gider seçici, birleşik liste, + ile ekle). "Varlıklar" = hesaplar + yatırımlar.
 - **K6 (2026-10-27)** Para `REAL` kalır; hesaplamalardan sonra yuvarlama (para 2 hane, gram altın 3 hane) (TD-03).
+- **K7 (2026-10-28, varsayılan, kullanıcı değiştirebilir)** Portföy **alış** fiyatıyla değerlenir (bugün bozdursan alacağın); alım formu **satış**, satım formu **alış** fiyatını önerir (düzenlenebilir). Maliyet: ortalama maliyet yöntemi. Yatırım işlemi yalnızca TL hesabına bağlanabilir.
 
 ## Açık kararlar (kullanıcıya sorulacak)
 - **Q5** Font: sistem fontu mu, IBM Plex Sans mı?

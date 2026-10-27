@@ -14,6 +14,8 @@ const BALANCE_SQL = `
                 FROM transfers tr WHERE tr.to_account_id = a.id AND tr.deleted_at IS NULL), 0)
     - COALESCE((SELECT SUM(tr.amount)
                 FROM transfers tr WHERE tr.from_account_id = a.id AND tr.deleted_at IS NULL), 0)
+    - COALESCE((SELECT SUM(CASE WHEN it.side = 'BUY' THEN it.quantity * it.unit_price ELSE -it.quantity * it.unit_price END)
+                FROM investment_transactions it WHERE it.account_id = a.id AND it.deleted_at IS NULL), 0)
 `;
 
 const withRoundedBalance = (account: Account): Account => ({

@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AccountService } from '../features/accounts/services/AccountService';
 import { AccountForm } from '../features/accounts/components/AccountForm';
 import { TransferForm } from '../features/accounts/components/TransferForm';
+import { InvestmentsSection } from '../features/accounts/components/InvestmentsSection';
 import { Account, AccountType } from '../features/transactions/types';
 import { formatMoney, roundAmount } from '../core/utils/format';
 import { useTheme } from '../core/theme/ThemeContext';
@@ -195,12 +196,8 @@ export default function AssetsScreen() {
                         accounts.map(renderAccount)
                     )}
 
-                    {/* Investments (Faz 5) */}
-                    <Text style={styles.sectionTitle}>Yatırımlar</Text>
-                    <View style={styles.emptyCard}>
-                        <Ionicons name="trending-up" size={36} color={colors.textTertiary} />
-                        <Text style={styles.emptyText}>Altın, gümüş ve döviz yatırımları yakında burada.</Text>
-                    </View>
+                    {/* Investments */}
+                    <InvestmentsSection accounts={accounts} onChanged={loadAccounts} />
                 </ScrollView>
             )}
 

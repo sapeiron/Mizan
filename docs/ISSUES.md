@@ -27,7 +27,7 @@
 ## Eksik özellikler (vizyona göre)
 
 - [x] **FEAT-01 Hesaplar**: _2026-10-28: Faz 4a+4b (hesaplar, bakiyeler, işlem/borç ödemesi bağlama, transfer, hesap detayı)._
-- [ ] **FEAT-02 Yatırımlar**: portföy (altın, döviz, ...), maliyet ve güncel değer.
+- [ ] **FEAT-02 Yatırımlar**: _5a 2026-10-28: alım/satım, canlı kurlar, portföy değeri ve K/Z. Kalan (5b): işlem geçmişi/silme ekranı._
 - [ ] **FEAT-03 Taksitler**: taksit planı, kalan taksit, aylık yük, hatırlatma.
 - [ ] **FEAT-04 Net varlık özeti**: hesaplar + yatırımlar + alacak − borç, tek para biriminde.
 - [x] **FEAT-05 Kayıt düzenleme**: _Gelir/gider (2026-10-27): listede karta dokun -> form dolar -> "Güncelle". Borç (2026-10-27): karta dokun -> düzenleme modalı; ödenen kısım korunur (kalan = yeni toplam − ödenen); modalda "Kaydı Sil" (kalıcı silme)._

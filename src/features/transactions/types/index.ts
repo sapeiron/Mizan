@@ -137,6 +137,60 @@ export interface AccountMovement {
     other_account_name: string | null;
 }
 
+export type InvestmentAsset =
+    | 'USD' | 'EUR'
+    | 'GOLD_GRAM' | 'GOLD_CEYREK' | 'GOLD_YARIM' | 'GOLD_TAM'
+    | 'SILVER_GRAM';
+
+export type InvestmentSide = 'BUY' | 'SELL';
+
+export interface InvestmentTransaction {
+    id: string;
+    asset: InvestmentAsset;
+    side: InvestmentSide;
+    quantity: number;
+    /** TRY per unit. */
+    unit_price: number;
+    date: string;
+    account_id: string | null;
+    note: string | null;
+    created_at: string;
+    deleted_at: string | null;
+}
+
+export interface CreateInvestmentDTO {
+    asset: InvestmentAsset;
+    side: InvestmentSide;
+    quantity: number;
+    unit_price: number;
+    date: string;
+    account_id?: string | null;
+    note?: string;
+}
+
+/** Current position of one asset, by the average cost method. */
+export interface Holding {
+    asset: InvestmentAsset;
+    quantity: number;
+    /** TRY cost of the quantity still held. */
+    cost: number;
+    averageCost: number;
+    /** Profit/loss already realized by sales (TRY). */
+    realized: number;
+}
+
+export interface Rate {
+    asset: InvestmentAsset;
+    /** TRY the market pays you (used to value holdings). */
+    buying: number;
+    /** TRY you pay the market (default price for a purchase). */
+    selling: number;
+    change_pct: number | null;
+    source: string;
+    provider_time: string | null;
+    fetched_at: string;
+}
+
 export type DebtType = 'OWE' | 'RECEIVABLE';
 
 export interface Debt {

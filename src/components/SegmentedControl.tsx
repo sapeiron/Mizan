@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '../core/theme/ThemeContext';
+import { readableTextOn } from '../core/theme/colors';
 
 export interface SegmentOption<T> {
     label: string;
@@ -45,7 +46,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, a
                     >
                         <Text
                             numberOfLines={1}
-                            style={[styles.label, { color: selected ? colors.onPrimary : colors.text }]}
+                            style={[styles.label, { color: selected ? readableTextOn(accent) : colors.text }]}
                         >
                             {option.label}
                         </Text>

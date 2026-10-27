@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
 import { AppAlert } from '../components/AppDialog';
 import { SegmentedControl, SegmentOption } from '../components/SegmentedControl';
 import { clearAllData } from '../core/database/db';
 import { BackupService } from '../core/services/BackupService';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../core/theme/ThemeContext';
-import { ThemeColors } from '../core/theme/colors';
+import { ThemeColors, readableTextOn } from '../core/theme/colors';
 
 const THEME_OPTIONS: SegmentOption<'light' | 'dark' | 'system'>[] = [
     { label: 'Açık', value: 'light' },
@@ -101,7 +101,7 @@ export default function SettingsScreen() {
     const styles = createStyles(colors);
 
     return (
-        <View style={styles.container}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
             {/* Theme Selection Section */}
             <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Görünüm</Text>
@@ -142,9 +142,9 @@ export default function SettingsScreen() {
                         disabled={loading}
                     >
                         {loading ? (
-                            <ActivityIndicator color={colors.onPrimary} />
+                            <ActivityIndicator color={readableTextOn(colors.error)} />
                         ) : (
-                            <Text style={styles.primaryButtonText}>Tüm Verileri Sil</Text>
+                            <Text style={[styles.primaryButtonText, { color: readableTextOn(colors.error) }]}>Tüm Verileri Sil</Text>
                         )}
                     </TouchableOpacity>
                 </View>
@@ -153,14 +153,17 @@ export default function SettingsScreen() {
             <View style={styles.footer}>
                 <Text style={styles.version}>Mizan v1.0.0</Text>
             </View>
-        </View>
+        </ScrollView>
     );
 };
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-    container: {
+    scroll: {
         flex: 1,
         backgroundColor: colors.background,
+    },
+    container: {
+        flexGrow: 1,
         padding: 20,
     },
     section: {
@@ -220,11 +223,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    // In the flow (pushed to the bottom), not absolute: it overlapped the
+    // delete button once the content grew taller than the screen allowed
     footer: {
-        position: 'absolute',
-        bottom: 30,
-        left: 0,
-        right: 0,
+        marginTop: 'auto',
+        paddingTop: 24,
+        paddingBottom: 8,
         alignItems: 'center',
     },
     version: {

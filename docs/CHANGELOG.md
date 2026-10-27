@@ -2,6 +2,20 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-28 — Zümrüt tema (kullanıcı isteği) + Ayarlar düzeni
+
+- **Neden:** Kullanıcı: göze hoş gelen, kullanmaya teşvik eden bir tema; Kuveyt Türk yeşili hissi (logo da yeşil). Banka rengi birebir alınmadı.
+- **Süreç:** `ui-ux-pro-max` renk araması (2 sorgu) yeşil-primary finans paleti döndürmedi -> skill'in kâr yeşili ve 4.5:1 kuralından elle palet; kontrast script'iyle (WCAG formülü) açık temada 6 token ayarlandı, sonuç tüm metin token'ları ≥4.5.
+- **Ne:** `colors.ts` yeni palet + `readableTextOn(bg)`; renkli zemin üstü yazılar buna geçti (SegmentedControl, AppDialog, TransactionForm/InvestmentForm kaydet, InvestmentDetail Al/Sat, Ayarlar sil). Koyu temada `primary` parlak zümrüt, `onPrimary` koyu. `app.json` splash `#047857`.
+- **Bulunan hatalar:** BUG-21 (koyu temada parlak çiplerde beyaz yazı 1.7–2.3:1) ve BUG-20 (Ayarlar alt bilgisi butonla çakışıyor; önce `marginTop: auto` denendi, içerik ekrandan uzun olduğundan görünmez kaldı -> `ScrollView`).
+- **Doğrulama:** `tsc` temiz; `readableTextOn` 7 renk testi; cihazda açık (Genel Bakış, Yeni Gider, Ayarlar) ve koyu (Genel Bakış, Yeni Gider) ekran görüntüleri; tema kullanıcının seçimine (Açık) geri alındı.
+
+## 2026-10-28 — Faz 5b: Yatırım detayı
+
+- `screens/InvestmentDetailScreen.tsx` + RootNavigator "InvestmentDetail"; `TransferService.getAccountMovements` üçüncü UNION (`investment_transactions`, `asset`/`side` sütunları); `AccountDetailScreen` yatırım satırları; `InvestmentsSection` pozisyona dokun = detay, tamamı satılmış pozisyonlar listesi.
+- Doğrulama: Node hareket sorgusu (yatırım satırı −21000, sıra); cihazda Dolar detayı (100 USD, maliyet 4.935, değer 4.976, +41,10) ekran görüntüsü. Commit `2b72a47`.
+- Kullanıcı: telefondaki veriler test verisi, değiştirilebilir (gerçek kullanıma geçmeden sıfırlanacak).
+
 ## 2026-10-28 — Faz 5a: Yatırımlar ve canlı kurlar
 
 - **API doğrulaması:** Truncgil v4 tüm 7 varlığı sayısal veriyor (v3 ile aynı değerler); v4'te JPY 100× hatalı (kullanmıyoruz). fawazahmed0 yedek çalışıyor (gram altın ~%1 düşük, piyasa primi yok). İnternet izni manifestte var.

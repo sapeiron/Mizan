@@ -19,7 +19,7 @@ import { ASSET_ORDER, INVESTMENT_ASSETS, formatQuantity } from '../investmentAss
 import { Account, Holding, InvestmentAsset, InvestmentSide, Rate } from '../../transactions/types';
 import { amountToInput, formatMoney, parseAmount, roundAmount, toLocalDateString } from '../../../core/utils/format';
 import { useTheme } from '../../../core/theme/ThemeContext';
-import { ThemeColors } from '../../../core/theme/colors';
+import { ThemeColors, readableTextOn } from '../../../core/theme/colors';
 import { SegmentedControl, SegmentOption } from '../../../components/SegmentedControl';
 import { AccountPicker } from '../../../components/AccountPicker';
 import { AppAlert } from '../../../components/AppDialog';
@@ -122,6 +122,7 @@ export function InvestmentForm({ visible, rates, holdings, accounts, initialAsse
 
     const styles = createStyles(colors);
     const isBuy = side === 'BUY';
+    const saveColor = isBuy ? colors.primary : colors.owe;
 
     return (
         <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -243,14 +244,16 @@ export function InvestmentForm({ visible, rates, holdings, accounts, initialAsse
                 {/* Footer */}
                 <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
                     <TouchableOpacity
-                        style={[styles.saveButton, { backgroundColor: isBuy ? colors.primary : colors.owe }]}
+                        style={[styles.saveButton, { backgroundColor: saveColor }]}
                         onPress={handleSave}
                         disabled={saving}
                     >
                         {saving ? (
-                            <ActivityIndicator color={colors.onPrimary} />
+                            <ActivityIndicator color={readableTextOn(saveColor)} />
                         ) : (
-                            <Text style={styles.saveButtonText}>{isBuy ? 'Alımı Kaydet' : 'Satışı Kaydet'}</Text>
+                            <Text style={[styles.saveButtonText, { color: readableTextOn(saveColor) }]}>
+                                {isBuy ? 'Alımı Kaydet' : 'Satışı Kaydet'}
+                            </Text>
                         )}
                     </TouchableOpacity>
                 </View>

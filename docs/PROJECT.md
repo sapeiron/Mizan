@@ -80,7 +80,8 @@ src/
     TabNavigator.tsx          Dashboard, Transactions, Assets, Debts, Settings (K5)
   screens/
     DashboardScreen.tsx       MonthSelector; ay neti (TL) + gelir/gider + harcama oranı; kategori dağılımı (TL, ilk 5 + Diğer); borç durumu; döviz/altın netleri. Grafik kütüphanesi şu an kullanılmıyor (paket peer-dep nedeniyle duruyor)
-    AccountDetailScreen.tsx   Stack ekranı (RootNavigator "AccountDetail", param accountId): bakiye kartı, Transfer/Düzenle, hareketler; transfere dokun = sil
+    AccountDetailScreen.tsx   Stack ekranı (RootNavigator "AccountDetail", param accountId): bakiye kartı, Transfer/Düzenle, hareketler (işlem/transfer/yatırım); transfere dokun = sil, yatırıma dokun = yatırım detayı
+    InvestmentDetailScreen.tsx Stack ekranı ("InvestmentDetail", param asset): pozisyon özeti, Al/Sat, işlem geçmişi (dokun = sil)
     AssetsScreen.tsx          "Varlıklar" (karta dokun = detay, basılı tut = düzenle, ≥2 hesapta Transfer): para birimi başına net (varlık − kart borcu), hesap listesi (kartta limit/kullanılabilir/kesim/son ödeme), yatırımlar yer tutucu, FAB
     TransactionsScreen.tsx    "İşlemler" sekmesi: MonthSelector, ay TL toplamları, Tümü/Gelir/Gider filtresi, birleşik liste, FAB, silme (debt_id -> revertPayment)
     DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekle/düzenle/sil modalı (editingDebt), kısmi ödeme modalı

@@ -27,7 +27,9 @@
 ## Eksik özellikler (vizyona göre)
 
 - [x] **FEAT-01 Hesaplar**: _2026-10-28: Faz 4a+4b (hesaplar, bakiyeler, işlem/borç ödemesi bağlama, transfer, hesap detayı)._
-- [ ] **FEAT-02 Yatırımlar**: _5a 2026-10-28: alım/satım, canlı kurlar, portföy değeri ve K/Z. Kalan (5b): işlem geçmişi/silme ekranı._
+- [x] **FEAT-02 Yatırımlar**: _2026-10-28: 5a (alım/satım, canlı kurlar, portföy, K/Z) + 5b (yatırım detayı, geçmiş/silme, hesap hareketlerinde yatırımlar)._
+- [x] **BUG-20 (D) Ayarlar'da "Mizan v1.0.0" yazısı "Tüm Verileri Sil" butonunun üstüne biniyordu** (mutlak konum); düzeltildi 2026-10-28: ekran `ScrollView`, alt bilgi akışta.
+- [x] **BUG-21 (O) Koyu temada parlak zeminli çip/butonlarda beyaz yazı okunmuyordu** (ör. altın çipi 1.7:1, turuncu 2.3:1); düzeltildi 2026-10-28: `readableTextOn`.
 - [ ] **FEAT-03 Taksitler**: taksit planı, kalan taksit, aylık yük, hatırlatma.
 - [ ] **FEAT-04 Net varlık özeti**: hesaplar + yatırımlar + alacak − borç, tek para biriminde.
 - [x] **FEAT-05 Kayıt düzenleme**: _Gelir/gider (2026-10-27): listede karta dokun -> form dolar -> "Güncelle". Borç (2026-10-27): karta dokun -> düzenleme modalı; ödenen kısım korunur (kalan = yeni toplam − ödenen); modalda "Kaydı Sil" (kalıcı silme)._

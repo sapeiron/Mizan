@@ -62,9 +62,12 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [x] `RateService`: Truncgil v4 (3 deneme, önbellek kırma) -> yedek fawazahmed0; 30 dk tazelik; çevrimdışı son değer
 - [x] Varlıklar'da yatırım bölümü: portföy değeri/maliyet/K-Z, pozisyonlar, güncel fiyatlar tablosu, Yenile; `InvestmentForm` (Al/Sat)
 - [x] Yatırım işlemi TL hesabı bakiyesini etkiler; yedek/veri silme kapsıyor
-### 5b
-- [ ] Yatırım detay ekranı: işlem geçmişi, silme (`deleteTransaction` hazır), gerçekleşmiş K/Z
-- [ ] Hesap detayında yatırım hareketleri (bakiyeye etki ediyor ama listede görünmüyor)
+### 5b ✅ (2026-10-28, cihazda doğrulandı)
+- [x] Yatırım detay ekranı (`InvestmentDetail` stack): elde kalan, değer, maliyet, ortalama, K/Z, gerçekleşen K/Z, Al/Sat, işlem geçmişi (dokun = sil)
+- [x] Hesap detayında yatırım hareketleri (dokun = yatırım detayı); tamamı satılmış pozisyonlar Varlıklar'da listeleniyor
+
+## Ara adım — Zümrüt tema (2026-10-28, kullanıcı isteği): açık tema onaylandı; koyu tema "boğuk" bulundu -> Faz 6 sonrası yeniden tasarlanacak (gradyan serbest, yeşil+beyaz hissi)
+- [x] Açık/koyu yeşil palet (bkz. DESIGN_SYSTEM), `readableTextOn`, splash `#047857` (rebuild'de görünür), Ayarlar kaydırılabilir
 
 ## Faz 6 — Kredi kartı taksitleri (kapsam kesinleşti, bkz. Karar K4)
 - [ ] `installment_plans` (kart hesabı, açıklama, toplam tutar, taksit sayısı, ilk taksit ayı) + `installments` satırları (ay, tutar, ödendi)

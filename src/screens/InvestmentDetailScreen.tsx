@@ -11,7 +11,7 @@ import { Account, Holding, InvestmentAsset, InvestmentSide, InvestmentTransactio
 import { AppAlert } from '../components/AppDialog';
 import { formatMoney, roundAmount } from '../core/utils/format';
 import { useTheme } from '../core/theme/ThemeContext';
-import { ThemeColors } from '../core/theme/colors';
+import { ThemeColors, readableTextOn } from '../core/theme/colors';
 
 const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatMoney(Math.abs(value), 'TRY')}`;
 
@@ -172,14 +172,14 @@ export default function InvestmentDetailScreen() {
 
                             <View style={styles.actions}>
                                 <TouchableOpacity style={[styles.actionButton, { backgroundColor: colors.primary }]} onPress={() => openForm('BUY')}>
-                                    <Text style={styles.actionText}>Al</Text>
+                                    <Text style={[styles.actionText, { color: readableTextOn(colors.primary) }]}>Al</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     style={[styles.actionButton, { backgroundColor: colors.owe }, quantity <= 0 && styles.disabled]}
                                     onPress={() => openForm('SELL')}
                                     disabled={quantity <= 0}
                                 >
-                                    <Text style={styles.actionText}>Sat</Text>
+                                    <Text style={[styles.actionText, { color: readableTextOn(colors.owe) }]}>Sat</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -222,7 +222,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     cardDetail: { fontSize: 12, color: colors.textSecondary, marginTop: 6 },
     actions: { flexDirection: 'row', gap: 12, marginTop: 16 },
     actionButton: { flex: 1, minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-    actionText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700' },
+    actionText: { fontSize: 16, fontWeight: '700' },
     disabled: { opacity: 0.4 },
     sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text, marginTop: 24, marginBottom: 10, marginLeft: 4 },
     row: {

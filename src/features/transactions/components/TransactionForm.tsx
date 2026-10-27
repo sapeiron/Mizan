@@ -22,7 +22,7 @@ import { NotificationService } from '../../../core/services/NotificationService'
 import { amountToInput, parseAmount, parseLocalDate, toLocalDateString } from '../../../core/utils/format';
 import { pickDateTimeAndroid } from '../../../core/utils/pickDateTime';
 import { useTheme } from '../../../core/theme/ThemeContext';
-import { ThemeColors } from '../../../core/theme/colors';
+import { ThemeColors, readableTextOn } from '../../../core/theme/colors';
 import { SegmentedControl, SegmentOption } from '../../../components/SegmentedControl';
 import { CategoryPicker } from '../../../components/CategoryPicker';
 import { AccountPicker } from '../../../components/AccountPicker';
@@ -238,6 +238,7 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
 
     const styles = createStyles(colors);
     const isExpense = type === 'EXPENSE';
+    const saveColor = isExpense ? colors.error : colors.primary;
     const title = editing
         ? (isExpense ? 'Gideri Düzenle' : 'Geliri Düzenle')
         : (isExpense ? 'Yeni Gider' : 'Yeni Gelir');
@@ -404,14 +405,16 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
                 {/* Footer */}
                 <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
                     <TouchableOpacity
-                        style={[styles.saveButton, { backgroundColor: isExpense ? colors.error : colors.primary }]}
+                        style={[styles.saveButton, { backgroundColor: saveColor }]}
                         onPress={handleSave}
                         disabled={saving}
                     >
                         {saving ? (
-                            <ActivityIndicator color={colors.onPrimary} />
+                            <ActivityIndicator color={readableTextOn(saveColor)} />
                         ) : (
-                            <Text style={styles.saveButtonText}>{editing ? 'Güncelle' : 'Kaydet'}</Text>
+                            <Text style={[styles.saveButtonText, { color: readableTextOn(saveColor) }]}>
+                                {editing ? 'Güncelle' : 'Kaydet'}
+                            </Text>
                         )}
                     </TouchableOpacity>
                 </View>

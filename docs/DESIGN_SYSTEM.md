@@ -1,8 +1,8 @@
 # Mizan Tasarım Sistemi
 
 > Kaynak: `ui-ux-pro-max` skill'i (design-system + typography + react-native stack aramaları, 2026-10-27), finans uygulamasına göre süzüldü.
-> Durum: **uygulanıyor**. Token'lar `src/core/theme/colors.ts`'te (kaynak orası). Hazır bileşenler: `SegmentedControl`, `AppDialog`/`AppAlert`.
-> Tablodan sapmalar (2026-10-27): koyu `surfaceMuted` `#1E293B` (önerilen `#101A34` zeminden ayırt edilemiyordu), koyu `border` `#334155`, koyu `primary` `#2563EB` ve koyu `error` `#DC2626` (beyaz yazılı butonda 4.5:1 için). Ek token'lar: `overlay`, `textTertiary`, `card`, `divider`, `chart*`.
+> Durum: **uygulanıyor**. Token'lar `src/core/theme/colors.ts`'te (kaynak orası). Hazır bileşenler: `SegmentedControl`, `AppDialog`/`AppAlert`, `CategoryPicker`, `AccountPicker`, `MonthSelector`.
+> **2026-10-28: Zümrüt tema** (kullanıcı isteği: Kuveyt Türk'ü andıran, teşvik edici yeşil; banka rengi birebir kopyalanmadı). Skill renk araması yeşil-primary finans paleti döndürmedi; temel: skill'in "kâr yeşili" `#059669` + 4.5:1 kuralı. Kontrastlar script ile ölçüldü (tüm metin token'ları background/surface/surfaceMuted üzerinde ≥4.5).
 
 ## Yön
 
@@ -13,24 +13,28 @@
 
 ## Renk token'ları
 
-Palet temeli: skill çıktısı "güven mavisi + kâr yeşili, koyu zemin" (`#1E40AF`, `#059669`, `#0F172A`). Tüm metin/zemin çiftleri 4.5:1 kontrast hedefler.
+Zümrüt tema (2026-10-28). Açık: derin zümrüt + hafif yeşil tonlu zemin. Koyu: yeşil-siyah zemin + parlak zümrüt (koyu yazı alır).
 
 | Token | Açık | Koyu | Kullanım |
 |---|---|---|---|
-| `background` | `#F8FAFC` | `#0F172A` | Ekran zemini (saf beyaz zemin yok) |
-| `surface` | `#FFFFFF` | `#192134` | Kart, sheet, tab bar |
-| `surfaceMuted` | `#F1F5F9` | `#101A34` | Input zemini, ikincil buton |
-| `border` | `#E2E8F0` | `rgba(255,255,255,0.08)` | Ayırıcı, input kenarı |
-| `text` | `#0F172A` | `#F8FAFC` | Ana metin |
-| `textSecondary` | `#475569` | `#94A3B8` | Etiket, meta |
-| `primary` | `#1E40AF` | `#3B82F6` | Ana eylem, aktif sekme |
-| `onPrimary` | `#FFFFFF` | `#FFFFFF` | Ana buton metni |
-| `income` | `#047857` | `#34D399` | Gelir, pozitif değer |
-| `expense` | `#B91C1C` | `#F87171` | Gider, negatif değer |
-| `owe` | `#C2410C` | `#FB923C` | Borçlarım |
+| `background` | `#F3F7F5` | `#06120D` | Ekran zemini |
+| `surface` / `card` | `#FFFFFF` | `#0E1D16` | Kart, sheet, tab bar |
+| `surfaceMuted` | `#EEF5F1` | `#15281F` | Input zemini, seçilmemiş çip, ikincil buton |
+| `border` | `#D5E3DB` | `#22392D` | Ayırıcı, input kenarı |
+| `text` | `#0A1F16` | `#E9F4EE` | Ana metin |
+| `textSecondary` | `#3D584B` | `#9CB4A8` | Etiket, meta |
+| `textTertiary` | `#526B60` | `#7F988C` | İpucu, tarih |
+| `primary` | `#047857` | `#34D399` | Ana eylem, aktif sekme, ilerleme |
+| `onPrimary` | `#FFFFFF` | `#052E1F` | primary zemin üstü metin |
+| `income` | `#157036` | `#4ADE80` | Gelir, pozitif |
+| `expense` | `#B91C1C` | `#F87171` | Gider, negatif |
+| `owe` | `#B93D0B` | `#FB923C` | Borçlarım, satış |
 | `receivable` | `#1D4ED8` | `#60A5FA` | Alacaklarım |
-| `gold` | `#A16207` | `#FBBF24` | Altın varlıklar |
-| `danger` | `#DC2626` | `#EF4444` | Yıkıcı eylem (sil, sıfırla) |
+| `gold` | `#8F5806` | `#FBBF24` | Altın |
+| `error` | `#C81E1E` | `#F87171` | Yıkıcı eylem, gider kaydet butonu |
+| `info` | `#0E7490` | `#22D3EE` | Bilgi diyaloğu |
+
+**Renkli zemin üstü yazı:** `readableTextOn(bg)` (`colors.ts`) beyaz ile `#06120D` arasından kontrastı yüksek olanı seçer. Açık temada koyu tonlar -> beyaz, koyu temada parlak tonlar -> koyu yazı. Renkli zeminli her buton/çip bunu kullanır (`SegmentedControl`, `AppDialog`, form kaydet butonları, Al/Sat, Tüm Verileri Sil). `onPrimary` yalnız `primary` zemin için.
 
 Kural: bileşenlerde ham hex yok; her renk `useTheme().colors` üzerinden. Renk tek başına anlam taşımaz: gelir/gider ayrımı ayrıca işaret (+/−) veya ikonla gösterilir.
 

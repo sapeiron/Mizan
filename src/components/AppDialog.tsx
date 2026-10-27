@@ -2,7 +2,7 @@ import React, { useEffect, useState, ReactNode } from 'react';
 import { Modal, View, Text, Pressable, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../core/theme/ThemeContext';
-import { ThemeColors } from '../core/theme/colors';
+import { ThemeColors, readableTextOn } from '../core/theme/colors';
 
 export interface DialogButton {
     text: string;
@@ -92,7 +92,7 @@ export function AppDialogHost({ children }: { children: ReactNode }) {
                                     const isCancel = button.style === 'cancel';
                                     const isDestructive = button.style === 'destructive';
                                     const bg = isCancel ? colors.surfaceMuted : isDestructive ? colors.error : colors.primary;
-                                    const fg = isCancel ? colors.text : colors.onPrimary;
+                                    const fg = isCancel ? colors.text : readableTextOn(bg);
                                     return (
                                         <Pressable
                                             key={`${button.text}-${index}`}

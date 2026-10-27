@@ -36,9 +36,9 @@
 
 ## Teknik borç
 
-- [ ] **TD-01 Kopyalanmış sabitler/formatlayıcılar** _(kısmen: ortak `formatMoney` `core/utils/format.ts`'te, Dashboard kullanıyor; Income/Expense/Debts ekranları hâlâ kendi kopyalarını kullanıyor)_: `CURRENCY_SYMBOLS`, `GOLD_LABELS`, `formatTransactionAmount` 4 dosyada (etiketler farklı: "Gram Altın" vs "Gram").
+- [ ] **TD-01 Kopyalanmış sabitler/formatlayıcılar** _(kısmen: ortak `formatMoney`; Dashboard ve İşlemler kullanıyor, Income/Expense ekranları silindi; kalan kopya yalnız `DebtsScreen.formatDebtAmount`)_: `CURRENCY_SYMBOLS`, `GOLD_LABELS`, `formatTransactionAmount` 4 dosyada (etiketler farklı: "Gram Altın" vs "Gram").
 - [x] **TD-02 Migration sürümlemesi yok.** _Düzeltildi 2026-10-27: `src/core/database/migrations.ts`, `PRAGMA user_version` tabanlı; v1 = taban şema. Cihaz DB'si v1'e geçti, veri korundu._
-- [ ] **TD-03 Para `REAL`**: kayan nokta yuvarlama hatası riski (ör. kısmi ödemelerde `remaining_amount` 0.0000001 kalabilir). Seçenek: kuruş cinsinden INTEGER ya da her işlemde 2 haneye yuvarlama.
+- [x] **TD-03 Para `REAL`** _(K6, 2026-10-27: `roundAmount` borç kalan hesaplarında; `revertPayment` SQL'de `ROUND`)_: kayan nokta yuvarlama hatası riski (ör. kısmi ödemelerde `remaining_amount` 0.0000001 kalabilir). Seçenek: kuruş cinsinden INTEGER ya da her işlemde 2 haneye yuvarlama.
 - [ ] **TD-04 UI tutarsızlığı** _(kısmen: tüm `Alert.alert` -> `AppAlert`, tüm emojiler kaldırıldı, ekranlarda ham hex yok; kalan: `TouchableOpacity` -> `Pressable` ve Borçlar kart butonlarının ~36dp dokunma hedefi)_: sabit hex renkler, `TouchableOpacity` (Pressable + ripple önerilir), emoji ikonlar (☀️🌙📱✅❌), dokunma hedefleri < 44dp (kart içi butonlar ~28dp).
 - [x] **TD-05 Kullanılmayan bağımlılık**: `@react-native-picker/picker` kaldırıldı (2026-10-27). **Düzeltme:** `react-native-linear-gradient` kullanılmıyor değil: `react-native-gifted-charts`'ın peer dependency'si (`dist/Components/common/LinearGradient.js`). Kaldırılınca uygulama açılışta "Gradient package was not found" ile çöktü; geri yüklendi.
 - [x] **TD-06 `.gradle/` ve `.idea/`** `.gitignore`'a eklendi (2026-10-27).

@@ -45,7 +45,7 @@ src/
     services/NotificationService.ts  local bildirim kanal/izin/planlama/iptal
     theme/colors.ts           lightColors / darkColors (yalnızca Dashboard kullanıyor)
     theme/ThemeContext.tsx    light | dark | system
-  core/utils/format.ts        toLocalDateString, parseLocalDate, parseAmount, amountToInput, formatMoney
+  core/utils/format.ts        toLocalDateString, parseLocalDate, parseAmount, amountToInput, formatMoney, roundAmount
   core/utils/pickDateTime.ts  pickDateTimeAndroid (Android'de datetime modu yok: tarih + saat diyaloğu)
   components/
     SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)
@@ -53,6 +53,8 @@ src/
     CategoryPicker.tsx        Kategori ikon ızgarası (4'lü)
     MonthSelector.tsx         Önceki/sonraki ay (gelecek kapalı, hep ayın 1'i); Dashboard, Gelir, Gider
   features/transactions/
+    components/TransactionForm.tsx  Tam ekran gelir/gider ekle-düzenle modalı (vade/hatırlatma yalnız giderde)
+    services/TransactionService.ts  getMonthlyTransactions (gelir+gider, kategori join)
     options.ts                CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS
     types/index.ts            Transaction, Debt, DTO'lar, CurrencyCode, GoldType
     services/CategoryService.ts getCategories(type) (arşivlenmemiş)
@@ -61,11 +63,10 @@ src/
     services/DebtsService.ts  add / update (ödenen korunur) / delete (kalıcı) / getActive / settle + addPayment (gelir/gider kaydı oluşturur) / revertPayment / getDebtSummary (kullanılmıyor)
   navigation/
     RootNavigator.tsx         Stack: "Root" -> TabNavigator
-    TabNavigator.tsx          Dashboard, Income, Expense, Debts, Settings
+    TabNavigator.tsx          Dashboard, Transactions, Debts, Settings (Faz 4'te Assets eklenecek, K5)
   screens/
     DashboardScreen.tsx       MonthSelector; ay neti (TL) + gelir/gider + harcama oranı; kategori dağılımı (TL, ilk 5 + Diğer); borç durumu; döviz/altın netleri. Grafik kütüphanesi şu an kullanılmıyor (paket peer-dep nedeniyle duruyor)
-    IncomeScreen.tsx          Form (ekle/düzenle: editingId) + bu ayın gelir listesi + silme
-    ExpenseScreen.tsx         Form (ekle/düzenle) + vade/hatırlatma + bu ayın listesi + silme
+    TransactionsScreen.tsx    "İşlemler" sekmesi: MonthSelector, ay TL toplamları, Tümü/Gelir/Gider filtresi, birleşik liste, FAB, silme (debt_id -> revertPayment)
     DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekle/düzenle/sil modalı (editingDebt), kısmi ödeme modalı
     SettingsScreen.tsx        Tema seçimi, yedek dışa/içe aktar, tüm veriyi sil (temasız)
 ```

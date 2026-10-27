@@ -2,6 +2,16 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Yuvarlama (K6) ve İşlemler sekmesi (K5)
+
+- **K6 / TD-03:** `roundAmount` (para 2, gram altın 3 hane). `DebtsService.updateDebt` (ödenen/kalan), `addPayment` (yeni kalan), `revertPayment` (SQL `ROUND(..., CASE ...)`). Node testi: `0.3−0.1`, `100.1−0.1`, gram/çeyrek, SQL geri alma.
+- **K5 navigasyon:** Gelir ve Gider sekmeleri kaldırıldı; yeni "İşlemler" (`swap-vertical`):
+  - `TransactionService.getMonthlyTransactions` (iki tür, kategori join).
+  - `features/transactions/components/TransactionForm.tsx`: tam ekran modal; yeni kayıtta Gider/Gelir seçici; düzenlemede tür sabit; giderde vade/hatırlatma; eski iki ekranın kaydet/düzenle mantığı birleşti.
+  - `screens/TransactionsScreen.tsx`: MonthSelector, ay TL gelir/gider toplamı, Tümü/Gelir/Gider filtresi, birleşik liste (işaretli ve renkli tutar, borca bağlıysa 🔗), çöp kutusu ile silme, FAB (filtre Gelir ise gelir formu açar).
+  - `IncomeScreen.tsx`, `ExpenseScreen.tsx` silindi (`git rm`).
+- **Doğrulama:** `tsc` temiz; cihaz: İşlemler listesi (3 kayıt, toplamlar), + ile "Yeni Gider" formu ekran görüntüsüyle doğrulandı; yeni hata yok.
+
 ## 2026-10-27 — Dashboard yenileme (kullanıcı isteği)
 
 - **Neden:** Kullanıcı: ana sayfadaki grafik daha kullanışlı ve göze hitap eden olsun; grafik şart değil.

@@ -37,6 +37,10 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [x] Listede ay seçimi (BUG-10) — 2026-10-27, `MonthSelector` (+ BUG-19)
 - [x] Borç ödemesi -> otomatik gelir/gider kaydı (FEAT-06 kısmi, kullanıcı isteği) — 2026-10-27, şema v3
 
+## Ara adım — Navigasyon (K5) ✅ kısmen (2026-10-27)
+- [x] Gelir + Gider -> tek "İşlemler" sekmesi (`TransactionsScreen` + `TransactionForm` modalı); eski Income/Expense ekranları silindi
+- [ ] "Varlıklar" sekmesi (Faz 4 ile)
+
 ## Faz 4 — Hesaplar
 - [ ] `accounts` tablosu (ad, tür: banka/nakit/kredi kartı, para birimi, açılış bakiyesi; kartta limit, hesap kesim ve son ödeme günü)
 - [ ] `transactions.account_id` (nullable, migration ile) ve hesaplar arası transfer

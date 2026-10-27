@@ -3,7 +3,7 @@ import { getDB } from '../../../core/database/db';
 import { CreateDebtDTO, Debt, DebtTotal, DebtType } from '../types';
 
 import { NotificationService } from '../../../core/services/NotificationService';
-import { toLocalDateString } from '../../../core/utils/format';
+import { roundAmount, toLocalDateString } from '../../../core/utils/format';
 
 const TABLE_NAME = 'debts';
 
@@ -92,7 +92,7 @@ export const DebtsService = {
             throw new Error('Kayıt bulunamadı.');
         }
 
-        const paid = existing.amount - existing.remaining_amount;
+        const paid = roundAmount(existing.amount - existing.remaining_amount, data.currency_code, data.gold_type);
         if (data.amount <= paid) {
             throw new Error(
                 `Toplam tutar, şimdiye kadar ödenen tutardan (${paid.toLocaleString('tr-TR')}) büyük olmalı.`
@@ -113,7 +113,7 @@ export const DebtsService = {
             [
                 data.contact_name,
                 data.amount,
-                data.amount - paid,
+                roundAmount(data.amount - paid, data.currency_code, data.gold_type),
                 data.currency_code,
                 data.currency_code === 'GOLD' ? data.gold_type : null,
                 data.due_date ?? null,
@@ -214,7 +214,7 @@ export const DebtsService = {
             throw new Error('Ödeme tutarı kalan borçtan büyük olamaz.');
         }
 
-        const newRemaining = Math.max(0, debt.remaining_amount - amount);
+        const newRemaining = Math.max(0, roundAmount(debt.remaining_amount - amount, debt.currency_code, debt.gold_type));
         const now = new Date().toISOString();
 
         if (newRemaining <= 0 && debt.notification_id) {
@@ -276,7 +276,10 @@ export const DebtsService = {
                 await db.runAsync(
                     `
             UPDATE ${TABLE_NAME}
-            SET remaining_amount = MIN(amount, remaining_amount + ?),
+            SET remaining_amount = ROUND(
+                    MIN(amount, remaining_amount + ?),
+                    CASE WHEN currency_code = 'GOLD' AND IFNULL(gold_type, 'gram') = 'gram' THEN 3 ELSE 2 END
+                ),
                 is_settled = 0,
                 settled_at = NULL,
                 updated_at = datetime('now')

@@ -1,0 +1,275 @@
+import React, { useState, useCallback } from 'react';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
+import { TransactionService } from '../features/transactions/services/TransactionService';
+import { IncomeService } from '../features/transactions/services/IncomeService';
+import { ExpenseService } from '../features/transactions/services/ExpenseService';
+import { DebtsService } from '../features/transactions/services/DebtsService';
+import { Transaction, TransactionType } from '../features/transactions/types';
+import { TransactionForm } from '../features/transactions/components/TransactionForm';
+import { MonthSelector } from '../components/MonthSelector';
+import { SegmentedControl, SegmentOption } from '../components/SegmentedControl';
+import { AppAlert } from '../components/AppDialog';
+import { formatMoney } from '../core/utils/format';
+import { useTheme } from '../core/theme/ThemeContext';
+import { ThemeColors } from '../core/theme/colors';
+
+type Filter = 'ALL' | TransactionType;
+
+const FILTER_OPTIONS: SegmentOption<Filter>[] = [
+    { label: 'Tümü', value: 'ALL' },
+    { label: 'Gelir', value: 'INCOME' },
+    { label: 'Gider', value: 'EXPENSE' },
+];
+
+const formatTransactionAmount = (item: Transaction) =>
+    formatMoney(item.amount, item.currency_code, item.gold_type);
+
+export default function TransactionsScreen() {
+    const { colors } = useTheme();
+    const [listMonth, setListMonth] = useState<Date>(new Date());
+    const [filter, setFilter] = useState<Filter>('ALL');
+    const [records, setRecords] = useState<Transaction[]>([]);
+    const [loading, setLoading] = useState(false);
+
+    // Add / edit form
+    const [formVisible, setFormVisible] = useState(false);
+    const [formType, setFormType] = useState<TransactionType>('EXPENSE');
+    const [editing, setEditing] = useState<Transaction | null>(null);
+
+    const loadRecords = async () => {
+        try {
+            setLoading(true);
+            const data = await TransactionService.getMonthlyTransactions(listMonth.getFullYear(), listMonth.getMonth() + 1);
+            setRecords(data);
+        } catch (error) {
+            console.error('Failed to load transactions', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useFocusEffect(
+        useCallback(() => {
+            loadRecords();
+        }, [listMonth])
+    );
+
+    const openNew = () => {
+        setEditing(null);
+        setFormType(filter === 'INCOME' ? 'INCOME' : 'EXPENSE');
+        setFormVisible(true);
+    };
+
+    const openEdit = (item: Transaction) => {
+        if (item.debt_id) {
+            AppAlert.alert(
+                'Otomatik kayıt',
+                item.type === 'EXPENSE'
+                    ? 'Bu kayıt bir borç ödemesinden otomatik oluşturuldu. Değiştirmek için Borçlar ekranını kullanın; silerseniz ödeme geri alınır.'
+                    : 'Bu kayıt bir alacak tahsilatından otomatik oluşturuldu. Değiştirmek için Borçlar ekranını kullanın; silerseniz tahsilat geri alınır.',
+                undefined,
+                'info'
+            );
+            return;
+        }
+        setEditing(item);
+        setFormVisible(true);
+    };
+
+    const handleSaved = () => {
+        setFormVisible(false);
+        setEditing(null);
+        loadRecords();
+    };
+
+    const handleDelete = (item: Transaction) => {
+        const isExpense = item.type === 'EXPENSE';
+        const message = item.debt_id
+            ? `${formatTransactionAmount(item)} tutarındaki ${isExpense ? 'borç ödemesi' : 'tahsilat'} geri alınacak ve ${isExpense ? 'borç' : 'alacak'} tekrar açılacak.`
+            : `${formatTransactionAmount(item)} tutarındaki ${isExpense ? 'gider' : 'gelir'} kaydını silmek istiyor musunuz?`;
+
+        AppAlert.alert(
+            'Kaydı Sil',
+            message,
+            [
+                { text: 'İptal', style: 'cancel' },
+                {
+                    text: 'Sil',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            if (item.debt_id) {
+                                await DebtsService.revertPayment(item.id);
+                            } else if (isExpense) {
+                                await ExpenseService.deleteExpense(item.id);
+                            } else {
+                                await IncomeService.deleteIncome(item.id);
+                            }
+                            await loadRecords();
+                        } catch (e) {
+                            AppAlert.alert('Silinemedi', 'Kayıt silinirken bir hata oluştu.', undefined, 'error');
+                        }
+                    },
+                },
+            ],
+            'warning'
+        );
+    };
+
+    const styles = createStyles(colors);
+    const visible = filter === 'ALL' ? records : records.filter(r => r.type === filter);
+    const sumTRY = (type: TransactionType) =>
+        records.filter(r => r.type === type && r.currency_code === 'TRY').reduce((sum, r) => sum + r.amount, 0);
+
+    const renderItem = ({ item }: { item: Transaction }) => {
+        const isExpense = item.type === 'EXPENSE';
+        const tint = item.category_color ?? (isExpense ? colors.expense : colors.income);
+        return (
+            <TouchableOpacity style={styles.recordCard} onPress={() => openEdit(item)} accessibilityHint="Düzenlemek için dokunun">
+                <View style={[styles.recordIcon, { backgroundColor: tint + '26' }]}>
+                    <Ionicons
+                        name={(item.category_icon ?? 'pricetag') as keyof typeof Ionicons.glyphMap}
+                        size={18}
+                        color={tint}
+                    />
+                </View>
+                <View style={styles.recordInfo}>
+                    <Text style={[styles.recordAmount, { color: isExpense ? colors.expense : colors.income }]}>
+                        {isExpense ? '−' : '+'}{formatTransactionAmount(item)}
+                    </Text>
+                    <Text style={styles.recordMeta} numberOfLines={1}>
+                        {item.category_name ? `${item.category_name} · ` : ''}
+                        {new Date(item.date).toLocaleDateString('tr-TR')}
+                        {item.note ? ` · ${item.note}` : ''}
+                    </Text>
+                </View>
+                {item.debt_id && <Ionicons name="link" size={16} color={colors.textTertiary} style={styles.linkIcon} />}
+                <TouchableOpacity
+                    style={styles.deleteButton}
+                    onPress={() => handleDelete(item)}
+                    accessibilityLabel="Kaydı sil"
+                >
+                    <Ionicons name="trash-outline" size={18} color={colors.error} />
+                </TouchableOpacity>
+            </TouchableOpacity>
+        );
+    };
+
+    return (
+        <View style={styles.container}>
+            <View style={styles.header}>
+                <MonthSelector value={listMonth} onChange={setListMonth} />
+                <View style={styles.totals}>
+                    <Text style={styles.totalText}>
+                        Gelir <Text style={[styles.totalAmount, { color: colors.income }]}>{formatMoney(sumTRY('INCOME'), 'TRY')}</Text>
+                    </Text>
+                    <Text style={styles.totalText}>
+                        Gider <Text style={[styles.totalAmount, { color: colors.expense }]}>{formatMoney(sumTRY('EXPENSE'), 'TRY')}</Text>
+                    </Text>
+                </View>
+                <SegmentedControl options={FILTER_OPTIONS} value={filter} onChange={setFilter} />
+            </View>
+
+            {loading && records.length === 0 ? (
+                <View style={styles.center}>
+                    <ActivityIndicator size="large" color={colors.primary} />
+                </View>
+            ) : (
+                <FlatList
+                    data={visible}
+                    renderItem={renderItem}
+                    keyExtractor={item => item.id}
+                    contentContainerStyle={styles.listContent}
+                    ListEmptyComponent={
+                        <View style={styles.emptyState}>
+                            <Ionicons name="receipt-outline" size={40} color={colors.textTertiary} />
+                            <Text style={styles.emptyText}>Bu ay için kayıt yok.</Text>
+                            <Text style={styles.emptyHint}>Eklemek için + butonuna dokunun.</Text>
+                        </View>
+                    }
+                />
+            )}
+
+            {/* FAB Add Button */}
+            <TouchableOpacity style={styles.fab} onPress={openNew} accessibilityLabel="Yeni kayıt ekle">
+                <Ionicons name="add" size={30} color={colors.onPrimary} />
+            </TouchableOpacity>
+
+            <TransactionForm
+                visible={formVisible}
+                initialType={formType}
+                editing={editing}
+                onClose={() => {
+                    setFormVisible(false);
+                    setEditing(null);
+                }}
+                onSaved={handleSaved}
+            />
+        </View>
+    );
+}
+
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    header: {
+        backgroundColor: colors.surface,
+        paddingTop: 4,
+        paddingBottom: 12,
+        paddingHorizontal: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+        gap: 10,
+    },
+    totals: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+    },
+    totalText: { fontSize: 13, color: colors.textSecondary },
+    totalAmount: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+
+    listContent: { padding: 16, paddingBottom: 96 },
+    recordCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.surface,
+        borderRadius: 12,
+        paddingVertical: 12,
+        paddingLeft: 12,
+        marginBottom: 10,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    recordIcon: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 12,
+    },
+    recordInfo: { flex: 1 },
+    recordAmount: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    recordMeta: { fontSize: 12, color: colors.textTertiary, marginTop: 2 },
+    linkIcon: { marginLeft: 6 },
+    deleteButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+
+    emptyState: { alignItems: 'center', marginTop: 60, gap: 6 },
+    emptyText: { color: colors.textSecondary, fontSize: 16 },
+    emptyHint: { color: colors.textTertiary, fontSize: 13 },
+
+    fab: {
+        position: 'absolute',
+        bottom: 24,
+        right: 24,
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        backgroundColor: colors.primary,
+        justifyContent: 'center',
+        alignItems: 'center',
+        elevation: 6,
+    },
+});

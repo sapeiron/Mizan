@@ -28,6 +28,15 @@ export const formatMoney = (value: number, currency: string, goldType?: string |
 };
 
 /**
+ * Removes floating-point noise after arithmetic on stored amounts (they are
+ * REAL, see TD-03): 2 decimals, 3 for gram gold.
+ */
+export const roundAmount = (value: number, currency: string, goldType?: string | null): number => {
+    const factor = currency === 'GOLD' && (!goldType || goldType === 'gram') ? 1000 : 100;
+    return Math.round(value * factor) / factor;
+};
+
+/**
  * Parses a stored YYYY-MM-DD as a local date.
  * new Date('YYYY-MM-DD') would be UTC midnight instead.
  */

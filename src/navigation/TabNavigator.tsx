@@ -4,9 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../core/theme/ThemeContext';
 import { DashboardScreen } from '../screens/DashboardScreen';
-import IncomeScreen from '../screens/IncomeScreen';
-import ExpenseScreen from '../screens/ExpenseScreen';
 import DebtsScreen from '../screens/DebtsScreen';
+import TransactionsScreen from '../screens/TransactionsScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 
 const Tab = createBottomTabNavigator();
@@ -43,22 +42,12 @@ export const TabNavigator = () => {
                 }}
             />
             <Tab.Screen
-                name="Income"
-                component={IncomeScreen}
+                name="Transactions"
+                component={TransactionsScreen}
                 options={{
-                    title: 'Gelir',
+                    title: 'İşlemler',
                     tabBarIcon: ({ color, size }) => (
-                        <Ionicons name="arrow-down-circle" size={size} color={color} />
-                    ),
-                }}
-            />
-            <Tab.Screen
-                name="Expense"
-                component={ExpenseScreen}
-                options={{
-                    title: 'Gider',
-                    tabBarIcon: ({ color, size }) => (
-                        <Ionicons name="arrow-up-circle" size={size} color={color} />
+                        <Ionicons name="swap-vertical" size={size} color={color} />
                     ),
                 }}
             />

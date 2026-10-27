@@ -9,7 +9,7 @@ import { NotificationService } from './NotificationService';
 /**
  * Schedules fresh notifications for imported records whose reminder is still
  * in the future, and clears notification_id on all others.
- * Texts mirror the ones used in ExpenseScreen / DebtsScreen.
+ * Texts mirror the ones used in TransactionForm / DebtsScreen.
  */
 const rescheduleReminders = async () => {
     const db = getDB();

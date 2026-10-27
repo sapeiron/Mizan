@@ -1,9 +1,10 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { AccountService } from '../features/accounts/services/AccountService';
 import { AccountForm } from '../features/accounts/components/AccountForm';
+import { TransferForm } from '../features/accounts/components/TransferForm';
 import { Account, AccountType } from '../features/transactions/types';
 import { formatMoney, roundAmount } from '../core/utils/format';
 import { useTheme } from '../core/theme/ThemeContext';
@@ -39,10 +40,12 @@ const totalsByCurrency = (accounts: Account[]): CurrencyTotal[] => {
 
 export default function AssetsScreen() {
     const { colors } = useTheme();
+    const navigation = useNavigation<any>();
     const [accounts, setAccounts] = useState<Account[]>([]);
     const [loading, setLoading] = useState(true);
     const [formVisible, setFormVisible] = useState(false);
     const [editing, setEditing] = useState<Account | null>(null);
+    const [transferVisible, setTransferVisible] = useState(false);
 
     const loadAccounts = async () => {
         try {
@@ -103,8 +106,9 @@ export default function AssetsScreen() {
             <TouchableOpacity
                 key={account.id}
                 style={styles.accountCard}
-                onPress={() => openEdit(account)}
-                accessibilityHint="Düzenlemek için dokunun"
+                onPress={() => navigation.navigate('AccountDetail', { accountId: account.id })}
+                onLongPress={() => openEdit(account)}
+                accessibilityHint="Hareketleri görmek için dokunun, düzenlemek için basılı tutun"
             >
                 <View style={[styles.accountIcon, { backgroundColor: tint + '26' }]}>
                     <Ionicons name={meta.icon} size={20} color={tint} />
@@ -168,7 +172,19 @@ export default function AssetsScreen() {
                     )}
 
                     {/* Accounts */}
-                    <Text style={styles.sectionTitle}>Hesaplar</Text>
+                    <View style={styles.sectionHeader}>
+                        <Text style={[styles.sectionTitle, styles.sectionTitleInline]}>Hesaplar</Text>
+                        {accounts.length >= 2 && (
+                            <TouchableOpacity
+                                style={styles.transferButton}
+                                onPress={() => setTransferVisible(true)}
+                                accessibilityLabel="Hesaplar arası transfer"
+                            >
+                                <Ionicons name="swap-horizontal" size={16} color={colors.primary} />
+                                <Text style={styles.transferText}>Transfer</Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
                     {accounts.length === 0 ? (
                         <View style={styles.emptyCard}>
                             <Ionicons name="wallet-outline" size={36} color={colors.textTertiary} />
@@ -202,6 +218,15 @@ export default function AssetsScreen() {
                 }}
                 onSaved={handleSaved}
             />
+            <TransferForm
+                visible={transferVisible}
+                accounts={accounts}
+                onClose={() => setTransferVisible(false)}
+                onSaved={() => {
+                    setTransferVisible(false);
+                    loadAccounts();
+                }}
+            />
         </View>
     );
 }
@@ -226,6 +251,18 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     summaryDetail: { fontSize: 12, color: colors.textTertiary, marginTop: 4 },
 
     sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text, marginTop: 20, marginBottom: 10, marginLeft: 4 },
+    sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20, marginBottom: 10 },
+    sectionTitleInline: { marginTop: 0, marginBottom: 0 },
+    transferButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        minHeight: 36,
+        paddingHorizontal: 12,
+        borderRadius: 18,
+        backgroundColor: colors.primary + '1A',
+    },
+    transferText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
 
     accountCard: {
         flexDirection: 'row',

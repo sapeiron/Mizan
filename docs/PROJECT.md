@@ -57,7 +57,9 @@ src/
     MonthSelector.tsx         Önceki/sonraki ay (gelecek kapalı, hep ayın 1'i); Dashboard, Gelir, Gider
   features/accounts/
     services/AccountService.ts      getAccounts/getAccount (bakiye hesaplı), add, update (bakiye düzeltme), archive
+    services/TransferService.ts     addTransfer, deleteTransfer (soft), getAccountMovements (işlem + transfer UNION ALL)
     components/AccountForm.tsx      Tam ekran hesap ekle/düzenle/arşivle modalı
+    components/TransferForm.tsx     Nereden/Nereye, farklı para biriminde iki tutar, tarih, not
   features/transactions/
     components/TransactionForm.tsx  Tam ekran gelir/gider ekle-düzenle modalı (vade/hatırlatma yalnız giderde)
     services/TransactionService.ts  getMonthlyTransactions (gelir+gider, kategori join)
@@ -68,11 +70,12 @@ src/
     services/ExpenseService.ts aynı; update ve delete eski bildirimi iptal eder
     services/DebtsService.ts  add / update (ödenen korunur) / delete (kalıcı) / getActive / addPayment (gelir/gider kaydı, isteğe bağlı hesap) / revertPayment / getDebtSummary
   navigation/
-    RootNavigator.tsx         Stack: "Root" -> TabNavigator
+    RootNavigator.tsx         Stack: "Root" -> TabNavigator; "AccountDetail" (header açık)
     TabNavigator.tsx          Dashboard, Transactions, Assets, Debts, Settings (K5)
   screens/
     DashboardScreen.tsx       MonthSelector; ay neti (TL) + gelir/gider + harcama oranı; kategori dağılımı (TL, ilk 5 + Diğer); borç durumu; döviz/altın netleri. Grafik kütüphanesi şu an kullanılmıyor (paket peer-dep nedeniyle duruyor)
-    AssetsScreen.tsx          "Varlıklar": para birimi başına net (varlık − kart borcu), hesap listesi (kartta limit/kullanılabilir/kesim/son ödeme), yatırımlar yer tutucu, FAB
+    AccountDetailScreen.tsx   Stack ekranı (RootNavigator "AccountDetail", param accountId): bakiye kartı, Transfer/Düzenle, hareketler; transfere dokun = sil
+    AssetsScreen.tsx          "Varlıklar" (karta dokun = detay, basılı tut = düzenle, ≥2 hesapta Transfer): para birimi başına net (varlık − kart borcu), hesap listesi (kartta limit/kullanılabilir/kesim/son ödeme), yatırımlar yer tutucu, FAB
     TransactionsScreen.tsx    "İşlemler" sekmesi: MonthSelector, ay TL toplamları, Tümü/Gelir/Gider filtresi, birleşik liste, FAB, silme (debt_id -> revertPayment)
     DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekle/düzenle/sil modalı (editingDebt), kısmi ödeme modalı
     SettingsScreen.tsx        Tema seçimi, yedek dışa/içe aktar, tüm veriyi sil (temasız)
@@ -87,7 +90,9 @@ Para tutarları `REAL`. Tarihler `TEXT`. ID'ler `TEXT` (UUID, `expo-crypto`). `P
   - Seed: 14 varsayılan (bkz. `DEFAULT_CATEGORIES`); UI: `CategoryPicker` ile zorunlu seçim
 - **transactions**: `id`, `amount`, `currency_code` FK, `gold_type` (gram|ceyrek|yarim|tam|NULL), `category_id` FK, `note`, `date` (YYYY-MM-DD), `type` (INCOME|EXPENSE), `due_date`, `reminder_date`, `notification_id`, `debt_id` (v3, FK'sız), `created_at`, `updated_at`, `deleted_at` (soft delete)
 - **accounts** (v4): `id`, `name`, `type` (BANK|CASH|CREDIT_CARD), `currency_code` (TRY|USD|EUR; altın hesap değil, yatırım), `opening_balance`, `credit_limit`, `statement_day`, `due_day` (1–31, yalnız kart), `is_archived`, zaman damgaları
-- **transfers** (v4): `id`, `from_account_id` FK, `to_account_id` FK, `amount` (kaynak para birimi), `to_amount` (hedef para birimi; aynıysa eşit), `date`, `note`, `created_at`, `deleted_at`. UI henüz yok (Faz 4b)
+- **transfers** (v4): `id`, `from_account_id` FK, `to_account_id` FK, `amount` (kaynak para birimi), `to_amount` (hedef para birimi; aynıysa eşit), `date`, `note`, `created_at`, `deleted_at`. Gelir/gider değildir, aylık raporlara girmez. Kart borcu ödemesi = bankadan karta transfer.
+
+SQLite tuzağı: `UNION ALL` sorgusunda `ORDER BY` yalnız takma adlı (`AS`) sonuç sütunlarını eşler; `t.created_at` yerine `t.created_at AS created_at` yaz.
 - **debts**: `id`, `contact_name`, `amount`, `remaining_amount`, `currency_code` FK, `gold_type`, `type` (OWE|RECEIVABLE), `due_date`, `reminder_date`, `notification_id`, `note`, `is_settled`, `settled_at`, zaman damgaları
   - Ayrı ödeme tablosu yok; ödemeler `transactions` içinde `debt_id` ile tutulur (v3'ten itibaren).
 

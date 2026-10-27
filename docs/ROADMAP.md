@@ -50,9 +50,10 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [x] İşlem formunda hesap seçimi (hesap seçilince para birimi hesabınki olur; altın işlemleri hesapsız)
 - [x] İşlemler listesinde hesap adı
 - [x] Borç ödemesinde hesap seçimi; "Ödendi/Tahsil Et" artık kalanla dolu ödeme modalı (`settleDebt` kaldırıldı)
-### 4b-2
-- [ ] Hesaplar arası transfer (farklı para biriminde iki tutar; kart borcu ödeme = bankadan karta transfer)
-- [ ] Hesap detayı: hareketler (işlemler + transferler), transfer silme
+### 4b-2 ✅ (2026-10-28, kullanıcı doğruladı)
+- [x] Hesaplar arası transfer (farklı para biriminde iki tutar; kart borcu ödeme = bankadan karta transfer)
+- [x] Hesap detayı: hareketler (işlemler + transferler), transfer silme
+- Not: hesap kartına dokun = detay, basılı tut = düzenle. Transferler aylık gelir/gider raporlarına girmez (doğru: para el değiştirmiyor).
 
 ## Faz 5 — Yatırımlar (kapsam kesinleşti, bkz. Kararlar K2, K3)
 - [ ] Varlık türleri: **altın** (gram, çeyrek, yarım, tam), **gümüş** (gram), **döviz** (USD, EUR; liste genişletilebilir). Hisse/fon/kripto/mevduat kapsam dışı.

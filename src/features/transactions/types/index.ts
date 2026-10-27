@@ -107,6 +107,36 @@ export interface CreateAccountDTO {
     due_day?: number | null;
 }
 
+export interface CreateTransferDTO {
+    from_account_id: string;
+    to_account_id: string;
+    /** Leaves from_account, in its currency. */
+    amount: number;
+    /** Arrives in to_account, in its currency (equals amount for same currency). */
+    to_amount: number;
+    date: string; // YYYY-MM-DD
+    note?: string;
+}
+
+/** One line of an account's history: an income/expense record or a transfer. */
+export interface AccountMovement {
+    kind: 'TX' | 'TRANSFER';
+    id: string;
+    date: string;
+    created_at: string;
+    /** Effect on this account's balance (+ in, − out). */
+    signed_amount: number;
+    note: string | null;
+    // TX only
+    category_name: string | null;
+    category_icon: string | null;
+    category_color: string | null;
+    debt_id: string | null;
+    // TRANSFER only
+    direction: 'IN' | 'OUT' | null;
+    other_account_name: string | null;
+}
+
 export type DebtType = 'OWE' | 'RECEIVABLE';
 
 export interface Debt {

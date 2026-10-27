@@ -26,7 +26,7 @@
 
 ## Eksik özellikler (vizyona göre)
 
-- [ ] **FEAT-01 Hesaplar**: banka/nakit/kart hesapları ve bakiyeleri; işlemlerin hesaba bağlanması.
+- [x] **FEAT-01 Hesaplar**: _2026-10-28: Faz 4a+4b (hesaplar, bakiyeler, işlem/borç ödemesi bağlama, transfer, hesap detayı)._
 - [ ] **FEAT-02 Yatırımlar**: portföy (altın, döviz, ...), maliyet ve güncel değer.
 - [ ] **FEAT-03 Taksitler**: taksit planı, kalan taksit, aylık yük, hatırlatma.
 - [ ] **FEAT-04 Net varlık özeti**: hesaplar + yatırımlar + alacak − borç, tek para biriminde.

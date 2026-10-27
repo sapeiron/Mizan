@@ -2,6 +2,17 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-28 — Faz 4b-2: Transfer ve hesap detayı
+
+- **Ne:**
+  - Tipler `CreateTransferDTO`, `AccountMovement`.
+  - `features/accounts/services/TransferService.ts`: `addTransfer` (aynı hesap ve ≤0 red), `deleteTransfer` (soft), `getAccountMovements` (işlemler + transferler `UNION ALL`, yön ve karşı hesap adıyla).
+  - `features/accounts/components/TransferForm.tsx`: Nereden/Nereye (AccountPicker), kaynak bakiye/kart borcu ipucu, hedef kartsa "kart borcu ödemesi", farklı para biriminde "Çıkan"/"Giren" tutar, tarih, not.
+  - `screens/AccountDetailScreen.tsx` + RootNavigator "AccountDetail": bakiye kartı (kartta limit/kullanılabilir/kesim/son ödeme), Transfer (≥2 hesap) ve Düzenle, hareket listesi; transfere dokun = sil onayı; işleme dokun = "İşlemler'den düzenleyin" bilgisi. Arşivlenince geri döner.
+  - `AssetsScreen`: karta dokun = detay, basılı tut = düzenle; ≥2 hesapta "Transfer" butonu.
+- **Bulunan hata (test sırasında, yayından önce):** hareket sorgusunda `ORDER BY` UNION'da takma adsız sütunu eşleyemedi (`2nd ORDER BY term does not match`); `AS` eklendi.
+- **Doğrulama:** `tsc` temiz; Node: hareket sorgusu (silinmiş transfer gizli, sıra, yön, TL→USD 3500/100). Cihaz: Varlıklar ve "Kuveyt" detay ekranı (bakiye −20, Faturalar hareketi) ekran görüntüsüyle doğrulandı.
+
 ## 2026-10-28 — Faz 4b-1: İşlemlerde ve borç ödemesinde hesap
 
 - **Ne:**

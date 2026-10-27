@@ -42,6 +42,35 @@ export const IncomeService = {
   },
 
   /**
+   * Overwrites the editable fields of an existing income record.
+   */
+  updateIncome: async (id: string, data: CreateIncomeDTO): Promise<void> => {
+    const db = getDB();
+
+    if (data.currency_code === 'GOLD' && !data.gold_type) {
+      throw new Error('Gold transactions must have a gold_type specified.');
+    }
+
+    await db.runAsync(
+      `
+      UPDATE ${TABLE_NAME}
+      SET amount = ?, currency_code = ?, gold_type = ?, category_id = ?, note = ?, date = ?,
+          updated_at = datetime('now')
+      WHERE id = ? AND type = 'INCOME'
+      `,
+      [
+        data.amount,
+        data.currency_code,
+        data.currency_code === 'GOLD' ? data.gold_type : null,
+        data.category_id,
+        data.note ?? null,
+        data.date,
+        id,
+      ]
+    );
+  },
+
+  /**
    * Fetches all income records for a specific month (YYYY-MM).
    */
   getMonthlyIncomes: async (

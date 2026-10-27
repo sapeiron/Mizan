@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
     View,
     Text,
@@ -17,7 +17,7 @@ import { CategoryService } from '../features/transactions/services/CategoryServi
 import { Category, CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
 import { CategoryPicker } from '../components/CategoryPicker';
 import { NotificationService } from '../core/services/NotificationService';
-import { parseAmount, toLocalDateString } from '../core/utils/format';
+import { amountToInput, parseAmount, parseLocalDate, toLocalDateString } from '../core/utils/format';
 import { pickDateTimeAndroid } from '../core/utils/pickDateTime';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
@@ -57,6 +57,10 @@ export default function ExpenseScreen() {
     const [loading, setLoading] = useState(false);
     const [categories, setCategories] = useState<Category[]>([]);
     const [categoryId, setCategoryId] = useState<string | null>(null);
+
+    // Set while the form is editing an existing record
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const scrollRef = useRef<ScrollView>(null);
 
     // Date State
     const [showTxDatePicker, setShowTxDatePicker] = useState(false);
@@ -130,7 +134,7 @@ export default function ExpenseScreen() {
             const desc = note || 'Gider';
             const notifId = await scheduleReminderIfNeeded(desc);
 
-            await ExpenseService.addExpense({
+            const data = {
                 amount: value,
                 currency_code: currency,
                 gold_type: currency === 'GOLD' ? goldType : null,
@@ -140,16 +144,16 @@ export default function ExpenseScreen() {
                 due_date: dueDate?.toISOString(),
                 reminder_date: reminderDate?.toISOString(),
                 notification_id: notifId
-            });
+            };
 
-            setAmount('');
-            setNote('');
-            setCurrency('TRY');
-            setGoldType('gram');
-            setCategoryId(null);
-            setTxDate(new Date());
-            setDueDate(null);
-            setReminderDate(null);
+            if (editingId) {
+                // Service cancels the record's previous reminder
+                await ExpenseService.updateExpense(editingId, data);
+            } else {
+                await ExpenseService.addExpense(data);
+            }
+
+            resetForm();
             await loadRecords();
         } catch (error) {
             AppAlert.alert('Kaydedilemedi', 'Gider kaydedilirken bir hata oluştu.', undefined, 'error');
@@ -157,6 +161,33 @@ export default function ExpenseScreen() {
         } finally {
             setLoading(false);
         }
+    };
+
+    const resetForm = () => {
+        setAmount('');
+        setNote('');
+        setCurrency('TRY');
+        setGoldType('gram');
+        setCategoryId(null);
+        setTxDate(new Date());
+        setDueDate(null);
+        setReminderDate(null);
+        setEditingId(null);
+    };
+
+    const startEdit = (item: Transaction) => {
+        const reminder = item.reminder_date ? new Date(item.reminder_date) : null;
+        setEditingId(item.id);
+        setAmount(amountToInput(item.amount));
+        setCurrency(item.currency_code);
+        setGoldType(item.gold_type ?? 'gram');
+        setCategoryId(item.category_id);
+        setTxDate(parseLocalDate(item.date));
+        setNote(item.note ?? '');
+        setDueDate(item.due_date ? new Date(item.due_date) : null);
+        // A reminder that already fired is dropped, otherwise saving would be blocked
+        setReminderDate(reminder && reminder.getTime() > Date.now() ? reminder : null);
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
     };
 
     const handleDateChange = (
@@ -209,6 +240,7 @@ export default function ExpenseScreen() {
                     onPress: async () => {
                         try {
                             await ExpenseService.deleteExpense(item.id);
+                            if (item.id === editingId) resetForm();
                             await loadRecords();
                         } catch (e) {
                             AppAlert.alert('Silinemedi', 'Kayıt silinirken bir hata oluştu.', undefined, 'error');
@@ -223,7 +255,17 @@ export default function ExpenseScreen() {
     const styles = createStyles(colors);
 
     return (
-        <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            {editingId && (
+                <View style={styles.editBanner}>
+                    <Ionicons name="create-outline" size={18} color={colors.primary} />
+                    <Text style={styles.editBannerText}>Kaydı düzenliyorsunuz</Text>
+                    <TouchableOpacity onPress={resetForm} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+                        <Text style={styles.editBannerAction}>Vazgeç</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
+
             <Text style={styles.label}>Tutar</Text>
             <TextInput
                 style={styles.input}
@@ -324,7 +366,7 @@ export default function ExpenseScreen() {
                 {loading ? (
                     <ActivityIndicator color={colors.onPrimary} />
                 ) : (
-                    <Text style={styles.buttonText}>Gider Kaydet</Text>
+                    <Text style={styles.buttonText}>{editingId ? 'Güncelle' : 'Gider Kaydet'}</Text>
                 )}
             </TouchableOpacity>
 
@@ -338,7 +380,12 @@ export default function ExpenseScreen() {
                 <Text style={styles.emptyText}>Bu ay gider kaydı yok.</Text>
             ) : (
                 records.map(item => (
-                    <View key={item.id} style={styles.recordCard}>
+                    <TouchableOpacity
+                        key={item.id}
+                        style={[styles.recordCard, item.id === editingId && styles.recordCardEditing]}
+                        onPress={() => startEdit(item)}
+                        accessibilityHint="Düzenlemek için dokunun"
+                    >
                         <View style={[styles.recordIcon, { backgroundColor: (item.category_color ?? colors.expense) + '26' }]}>
                             <Ionicons
                                 name={(item.category_icon ?? 'pricetag') as keyof typeof Ionicons.glyphMap}
@@ -357,7 +404,7 @@ export default function ExpenseScreen() {
                         <TouchableOpacity style={styles.deleteButton} onPress={() => handleDelete(item)}>
                             <Text style={styles.deleteButtonText}>Sil</Text>
                         </TouchableOpacity>
-                    </View>
+                    </TouchableOpacity>
                 ))
             )}
         </ScrollView>
@@ -441,6 +488,31 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         marginBottom: 10,
         borderLeftWidth: 4,
         borderLeftColor: colors.expense,
+    },
+    recordCardEditing: {
+        borderWidth: 1.5,
+        borderColor: colors.primary,
+    },
+    editBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: colors.primary + '1A',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginTop: 4,
+    },
+    editBannerText: {
+        flex: 1,
+        color: colors.text,
+        fontSize: 14,
+        fontWeight: '600',
+    },
+    editBannerAction: {
+        color: colors.primary,
+        fontSize: 14,
+        fontWeight: '700',
     },
     recordIcon: {
         width: 36,

@@ -11,6 +11,18 @@ export const toLocalDateString = (date: Date): string => {
 };
 
 /**
+ * Parses a stored YYYY-MM-DD as a local date.
+ * new Date('YYYY-MM-DD') would be UTC midnight instead.
+ */
+export const parseLocalDate = (value: string): Date => {
+    const [y, m, d] = value.split('-').map(Number);
+    return new Date(y, m - 1, d);
+};
+
+/** Formats a stored amount for an input field, with a Turkish decimal comma. */
+export const amountToInput = (value: number): string => String(value).replace('.', ',');
+
+/**
  * Parses a user-typed amount, accepting both Turkish ("1.250,50", "12,5")
  * and dotted ("1250.50") input. A separator that appears more than once,
  * or before the other separator, is treated as a thousands separator.

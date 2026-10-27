@@ -45,7 +45,7 @@ src/
     services/NotificationService.ts  local bildirim kanal/izin/planlama/iptal
     theme/colors.ts           lightColors / darkColors (yalnızca Dashboard kullanıyor)
     theme/ThemeContext.tsx    light | dark | system
-  core/utils/format.ts        toLocalDateString, parseAmount
+  core/utils/format.ts        toLocalDateString, parseLocalDate, parseAmount, amountToInput
   core/utils/pickDateTime.ts  pickDateTimeAndroid (Android'de datetime modu yok: tarih + saat diyaloğu)
   components/
     SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)
@@ -55,16 +55,16 @@ src/
     options.ts                CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS
     types/index.ts            Transaction, Debt, DTO'lar, CurrencyCode, GoldType
     services/CategoryService.ts getCategories(type) (arşivlenmemiş)
-    services/IncomeService.ts add / getMonthly (kategori join) / getMonthlySummary / delete (soft)
-    services/ExpenseService.ts aynı + bildirim iptali
+    services/IncomeService.ts add / update / getMonthly (kategori join) / getMonthlySummary / delete (soft)
+    services/ExpenseService.ts aynı; update ve delete eski bildirimi iptal eder
     services/DebtsService.ts  add / getActive / settle / addPayment / getDebtSummary (kullanılmıyor)
   navigation/
     RootNavigator.tsx         Stack: "Root" -> TabNavigator
     TabNavigator.tsx          Dashboard, Income, Expense, Debts, Settings
   screens/
     DashboardScreen.tsx       Ay seçici, TRY bar grafik, aylık net, gelir/gider özet kartları (temalı)
-    IncomeScreen.tsx          Form + bu ayın gelir listesi + silme (temalı)
-    ExpenseScreen.tsx         Form + vade/hatırlatma + bu ayın listesi + silme (temalı)
+    IncomeScreen.tsx          Form (ekle/düzenle: editingId) + bu ayın gelir listesi + silme
+    ExpenseScreen.tsx         Form (ekle/düzenle) + vade/hatırlatma + bu ayın listesi + silme
     DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekleme modalı, kısmi ödeme modalı (temalı)
     SettingsScreen.tsx        Tema seçimi, yedek dışa/içe aktar, tüm veriyi sil (temasız)
 ```

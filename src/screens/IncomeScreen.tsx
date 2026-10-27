@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
     View,
     Text,
@@ -16,7 +16,7 @@ import { IncomeService } from '../features/transactions/services/IncomeService';
 import { CategoryService } from '../features/transactions/services/CategoryService';
 import { Category, CurrencyCode, GoldType, Transaction } from '../features/transactions/types';
 import { CategoryPicker } from '../components/CategoryPicker';
-import { parseAmount, toLocalDateString } from '../core/utils/format';
+import { amountToInput, parseAmount, parseLocalDate, toLocalDateString } from '../core/utils/format';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -55,6 +55,10 @@ export default function IncomeScreen() {
     const [loading, setLoading] = useState(false);
     const [categories, setCategories] = useState<Category[]>([]);
     const [categoryId, setCategoryId] = useState<string | null>(null);
+
+    // Set while the form is editing an existing record
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const scrollRef = useRef<ScrollView>(null);
 
     // Transaction date (defaults to today, can be back-dated)
     const [txDate, setTxDate] = useState<Date>(new Date());
@@ -110,22 +114,22 @@ export default function IncomeScreen() {
         try {
             setLoading(true);
 
-            await IncomeService.addIncome({
+            const data = {
                 amount: value,
                 currency_code: currency,
                 gold_type: currency === 'GOLD' ? goldType : null,
                 category_id: categoryId,
                 date: toLocalDateString(txDate),
                 note: note || undefined,
-            });
+            };
 
-            // Reset
-            setAmount('');
-            setNote('');
-            setCurrency('TRY');
-            setGoldType('gram');
-            setCategoryId(null);
-            setTxDate(new Date());
+            if (editingId) {
+                await IncomeService.updateIncome(editingId, data);
+            } else {
+                await IncomeService.addIncome(data);
+            }
+
+            resetForm();
             await loadRecords();
         } catch (error) {
             AppAlert.alert('Kaydedilemedi', 'Gelir kaydedilirken bir hata oluştu.', undefined, 'error');
@@ -133,6 +137,27 @@ export default function IncomeScreen() {
         } finally {
             setLoading(false);
         }
+    };
+
+    const resetForm = () => {
+        setAmount('');
+        setNote('');
+        setCurrency('TRY');
+        setGoldType('gram');
+        setCategoryId(null);
+        setTxDate(new Date());
+        setEditingId(null);
+    };
+
+    const startEdit = (item: Transaction) => {
+        setEditingId(item.id);
+        setAmount(amountToInput(item.amount));
+        setCurrency(item.currency_code);
+        setGoldType(item.gold_type ?? 'gram');
+        setCategoryId(item.category_id);
+        setTxDate(parseLocalDate(item.date));
+        setNote(item.note ?? '');
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
     };
 
     const handleDelete = (item: Transaction) => {
@@ -147,6 +172,7 @@ export default function IncomeScreen() {
                     onPress: async () => {
                         try {
                             await IncomeService.deleteIncome(item.id);
+                            if (item.id === editingId) resetForm();
                             await loadRecords();
                         } catch (e) {
                             AppAlert.alert('Silinemedi', 'Kayıt silinirken bir hata oluştu.', undefined, 'error');
@@ -161,7 +187,17 @@ export default function IncomeScreen() {
     const styles = createStyles(colors);
 
     return (
-        <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            {editingId && (
+                <View style={styles.editBanner}>
+                    <Ionicons name="create-outline" size={18} color={colors.primary} />
+                    <Text style={styles.editBannerText}>Kaydı düzenliyorsunuz</Text>
+                    <TouchableOpacity onPress={resetForm} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+                        <Text style={styles.editBannerAction}>Vazgeç</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
+
             <Text style={styles.label}>Tutar</Text>
             <TextInput
                 style={styles.input}
@@ -218,7 +254,7 @@ export default function IncomeScreen() {
                 {loading ? (
                     <ActivityIndicator color={colors.onPrimary} />
                 ) : (
-                    <Text style={styles.buttonText}>Kaydet</Text>
+                    <Text style={styles.buttonText}>{editingId ? 'Güncelle' : 'Kaydet'}</Text>
                 )}
             </TouchableOpacity>
 
@@ -232,7 +268,12 @@ export default function IncomeScreen() {
                 <Text style={styles.emptyText}>Bu ay gelir kaydı yok.</Text>
             ) : (
                 records.map(item => (
-                    <View key={item.id} style={styles.recordCard}>
+                    <TouchableOpacity
+                        key={item.id}
+                        style={[styles.recordCard, item.id === editingId && styles.recordCardEditing]}
+                        onPress={() => startEdit(item)}
+                        accessibilityHint="Düzenlemek için dokunun"
+                    >
                         <View style={[styles.recordIcon, { backgroundColor: (item.category_color ?? colors.income) + '26' }]}>
                             <Ionicons
                                 name={(item.category_icon ?? 'pricetag') as keyof typeof Ionicons.glyphMap}
@@ -251,7 +292,7 @@ export default function IncomeScreen() {
                         <TouchableOpacity style={styles.deleteButton} onPress={() => handleDelete(item)}>
                             <Text style={styles.deleteButtonText}>Sil</Text>
                         </TouchableOpacity>
-                    </View>
+                    </TouchableOpacity>
                 ))
             )}
         </ScrollView>
@@ -333,6 +374,31 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         marginBottom: 10,
         borderLeftWidth: 4,
         borderLeftColor: colors.income,
+    },
+    recordCardEditing: {
+        borderWidth: 1.5,
+        borderColor: colors.primary,
+    },
+    editBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: colors.primary + '1A',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginTop: 4,
+    },
+    editBannerText: {
+        flex: 1,
+        color: colors.text,
+        fontSize: 14,
+        fontWeight: '600',
+    },
+    editBannerAction: {
+        color: colors.primary,
+        fontSize: 14,
+        fontWeight: '700',
     },
     recordIcon: {
         width: 36,

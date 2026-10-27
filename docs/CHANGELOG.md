@@ -2,6 +2,15 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-27 — Faz 3 / Adım 2: Gelir/gider düzenleme (FEAT-05 kısmi)
+
+- **Ne:**
+  - `IncomeService.updateIncome`, `ExpenseService.updateExpense` (eski hatırlatmayı iptal eder; ekran yenisini planlar).
+  - `format.ts`: `parseLocalDate` (YYYY-MM-DD -> yerel Date), `amountToInput` (1250.5 -> "1250,5").
+  - Gelir/Gider ekranı: kayıt kartına dokun -> form dolar, sayfa başa kayar, "Kaydı düzenliyorsunuz · Vazgeç" bandı, buton "Güncelle", düzenlenen kart primary kenarlıklı. Düzenlenen kayıt silinirse form sıfırlanır. Süresi geçmiş hatırlatma düzenlemede boş gelir (aksi halde kayıt engellenirdi).
+- **Doğrulama:** `tsc` temiz; Node: tarih ve tutar gidiş-dönüş testleri geçti. Cihaz: hata logu yok, `Database migrated to v2` görüldü. Düzenleme akışı kullanıcı testi bekliyor.
+- **Yeni bulgu:** BUG-18 (vade/hatırlatma temizlenemiyor).
+
 ## 2026-10-27 — Rebuild sonrası: linear-gradient geri yüklendi
 
 - Rebuild sonrası `USE_EXACT_ALARM: granted=true` (dumpsys package). Ancak uygulama açılışta çöktü: `Gradient package was not found`. Sebep: TD-05'te `react-native-linear-gradient` "kullanılmıyor" diye kaldırılmıştı; gifted-charts'ın peer dependency'si. `npm install react-native-linear-gradient@^2.8.3` ile geri yüklendi. Tekrar native rebuild gerekiyor.

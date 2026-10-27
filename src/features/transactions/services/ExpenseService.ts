@@ -49,6 +49,48 @@ export const ExpenseService = {
     },
 
     /**
+     * Overwrites the editable fields of an existing expense record.
+     * The previous reminder is cancelled; the caller schedules the new one
+     * (if any) and passes its id in data.notification_id.
+     */
+    updateExpense: async (id: string, data: CreateExpenseDTO): Promise<void> => {
+        const db = getDB();
+
+        if (data.currency_code === 'GOLD' && !data.gold_type) {
+            throw new Error('Gold transactions must have a gold_type specified.');
+        }
+
+        const record = await db.getFirstAsync<{ notification_id: string | null }>(
+            `SELECT notification_id FROM ${TABLE_NAME} WHERE id = ?`,
+            [id]
+        );
+        if (record?.notification_id) {
+            await NotificationService.cancelNotification(record.notification_id);
+        }
+
+        await db.runAsync(
+            `
+      UPDATE ${TABLE_NAME}
+      SET amount = ?, currency_code = ?, gold_type = ?, category_id = ?, note = ?, date = ?,
+          due_date = ?, reminder_date = ?, notification_id = ?, updated_at = datetime('now')
+      WHERE id = ? AND type = 'EXPENSE'
+      `,
+            [
+                data.amount,
+                data.currency_code,
+                data.currency_code === 'GOLD' ? data.gold_type : null,
+                data.category_id,
+                data.note ?? null,
+                data.date,
+                data.due_date ?? null,
+                data.reminder_date ?? null,
+                data.notification_id ?? null,
+                id,
+            ]
+        );
+    },
+
+    /**
      * Fetches all expense records for a specific month (YYYY-MM).
      */
     getMonthlyExpenses: async (

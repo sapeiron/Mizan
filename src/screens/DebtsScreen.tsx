@@ -4,12 +4,12 @@ import {
     Text,
     StyleSheet,
     FlatList,
-    TouchableOpacity,
     TextInput,
     ActivityIndicator,
     Modal,
     Platform
 } from 'react-native';
+import { Touchable } from '../components/Touchable';
 import { useFocusEffect } from '@react-navigation/native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { DebtsService } from '../features/transactions/services/DebtsService';
@@ -18,10 +18,11 @@ import { NotificationService } from '../core/services/NotificationService';
 import { Ionicons } from '@expo/vector-icons';
 import { AccountPicker } from '../components/AccountPicker';
 import { InstallmentsPanel } from '../features/transactions/components/InstallmentsPanel';
+import { DebtHistoryModal } from '../features/transactions/components/DebtHistoryModal';
 import { TransactionForm } from '../features/transactions/components/TransactionForm';
 import { AccountService } from '../features/accounts/services/AccountService';
 import { Account } from '../features/transactions/types';
-import { amountToInput, parseAmount } from '../core/utils/format';
+import { amountToInput, formatMoney, parseAmount } from '../core/utils/format';
 import { pickDateTimeAndroid } from '../core/utils/pickDateTime';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
@@ -29,19 +30,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { AppAlert } from '../components/AppDialog';
 import { CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS } from '../features/transactions/options';
 
-const CURRENCY_SYMBOLS: Record<string, string> = {
-    TRY: '₺',
-    USD: '$',
-    EUR: '€',
-    GOLD: 'Altın',
-};
-
-const GOLD_LABELS: Record<string, string> = {
-    gram: 'Gram',
-    ceyrek: 'Çeyrek',
-    yarim: 'Yarım',
-    tam: 'Tam',
-};
+const formatDebtAmount = (value: number, debt: Debt) => formatMoney(value, debt.currency_code, debt.gold_type);
 
 export default function DebtsScreen() {
     const { colors } = useTheme();
@@ -79,15 +68,19 @@ export default function DebtsScreen() {
     // Accounts in the debt's currency, and the one the money moves through
     const [paymentAccounts, setPaymentAccounts] = useState<Account[]>([]);
     const [paymentAccountId, setPaymentAccountId] = useState<string | null>(null);
+    // Payment history modal and the closed (settled) records list
+    const [historyDebtId, setHistoryDebtId] = useState<string | null>(null);
+    const [settledDebts, setSettledDebts] = useState<Debt[]>([]);
+    const [showSettled, setShowSettled] = useState(false);
 
 
     const fetchDebts = async () => {
         try {
             setLoading(true);
-            const allDebts = await DebtsService.getActiveDebts();
-            // Filter by active tab in memory or fetch separated?
-            // Service returns all active. We filter in UI for smooth switching.
+            // All types at once; the tab filters in memory for smooth switching
+            const [allDebts, settled] = await Promise.all([DebtsService.getActiveDebts(), DebtsService.getSettledDebts()]);
             setDebts(allDebts);
+            setSettledDebts(settled);
         } catch (error) {
             console.error(error);
             AppAlert.alert('Hata', 'Borçlar yüklenemedi.', undefined, 'error');
@@ -134,9 +127,8 @@ export default function DebtsScreen() {
     const scheduleReminderIfNeeded = async (name: string): Promise<string | undefined> => {
         if (!reminderDate) return undefined;
         try {
-            return await NotificationService.scheduleNotification(
-                'Ödeme Hatırlatması',
-                `${name} için ödeme zamanı yaklaşıyor.`,
+            return await NotificationService.schedulePaymentReminder(
+                name,
                 reminderDate,
                 { screen: 'Debts', type: editingDebt?.type ?? debtTab }
             );
@@ -308,14 +300,46 @@ export default function DebtsScreen() {
 
     // Filter displayed debts based on active tab
     const displayedDebts = debts.filter(d => d.type === activeTab);
+    const displayedSettled = settledDebts.filter(d => d.type === activeTab);
 
-    const formatDebtAmount = (value: number, item: Debt): string => {
-        if (item.currency_code === 'GOLD') {
-            const typeLabel = item.gold_type ? GOLD_LABELS[item.gold_type] : 'Altın';
-            if (item.gold_type === 'gram') return `${value.toFixed(2)} Gr`;
-            return `${value} Adet ${typeLabel}`;
-        }
-        return `${value.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ${CURRENCY_SYMBOLS[item.currency_code]}`;
+    const openHistory = (debt: Debt) => {
+        closeFormModal();
+        setHistoryDebtId(debt.id);
+    };
+
+    const renderSettledFooter = () => {
+        if (displayedSettled.length === 0) return null;
+        return (
+            <View style={styles.settledSection}>
+                <Touchable
+                    style={styles.settledToggle}
+                    onPress={() => setShowSettled(v => !v)}
+                    accessibilityState={{ expanded: showSettled }}
+                >
+                    <Text style={styles.settledToggleText}>Kapanan kayıtlar ({displayedSettled.length})</Text>
+                    <Ionicons name={showSettled ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
+                </Touchable>
+                {showSettled &&
+                    displayedSettled.map(item => (
+                        <Touchable
+                            key={item.id}
+                            style={styles.settledRow}
+                            onPress={() => setHistoryDebtId(item.id)}
+                            accessibilityHint="Ödeme geçmişini açar"
+                        >
+                            <View style={styles.settledText}>
+                                <Text style={styles.settledName} numberOfLines={1}>{item.contact_name}</Text>
+                                <Text style={styles.date}>
+                                    {item.settled_at ? new Date(item.settled_at).toLocaleDateString('tr-TR') + ' · ' : ''}
+                                    {activeTab === 'OWE' ? 'ödendi' : 'tahsil edildi'}
+                                </Text>
+                            </View>
+                            <Text style={styles.settledAmount}>{formatDebtAmount(item.amount, item)}</Text>
+                            <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                        </Touchable>
+                    ))}
+            </View>
+        );
     };
 
     const styles = createStyles(colors);
@@ -325,7 +349,7 @@ export default function DebtsScreen() {
         const isPartiallyPaid = item.remaining_amount < item.amount;
 
         return (
-            <TouchableOpacity
+            <Touchable
                 style={[styles.card, { borderLeftColor: tabColor }]}
                 onPress={() => startEdit(item)}
                 accessibilityHint="Düzenlemek için dokunun"
@@ -336,9 +360,12 @@ export default function DebtsScreen() {
                 </View>
 
                 {isPartiallyPaid && (
-                    <Text style={styles.paidInfo}>
-                        Toplam: {formatDebtAmount(item.amount, item)} (kalan tutar gösteriliyor)
-                    </Text>
+                    <Touchable onPress={() => openHistory(item)} hitSlop={8} accessibilityHint="Ödeme geçmişini açar">
+                        <Text style={styles.paidInfo}>
+                            Toplam: {formatDebtAmount(item.amount, item)} · kalan gösteriliyor ·{' '}
+                            <Text style={styles.historyLink}>Geçmiş</Text>
+                        </Text>
+                    </Touchable>
                 )}
 
                 {item.note && <Text style={styles.note}>{item.note}</Text>}
@@ -346,23 +373,23 @@ export default function DebtsScreen() {
                 <View style={styles.cardFooter}>
                     <Text style={styles.date}>{new Date(item.created_at).toLocaleDateString('tr-TR')}</Text>
                     <View style={styles.footerButtons}>
-                        <TouchableOpacity
+                        <Touchable
                             style={styles.payButton}
                             onPress={() => openPaymentModal(item)}
                         >
                             <Text style={styles.payButtonText}>Kısmi Öde</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
+                        </Touchable>
+                        <Touchable
                             style={styles.settleButton}
                             onPress={() => openPaymentModal(item, true)}
                         >
                             <Text style={styles.settleButtonText}>
                                 {activeTab === 'OWE' ? 'Ödendi İşaretle' : 'Tahsil Et'}
                             </Text>
-                        </TouchableOpacity>
+                        </Touchable>
                     </View>
                 </View>
-            </TouchableOpacity>
+            </Touchable>
         );
     };
 
@@ -370,26 +397,26 @@ export default function DebtsScreen() {
         <View style={styles.container}>
             {/* Tabs */}
             <View style={styles.tabContainer}>
-                <TouchableOpacity
+                <Touchable
                     style={[styles.tab, activeTab === 'OWE' && { borderBottomColor: colors.owe }]}
                     onPress={() => setActiveTab('OWE')}
                 >
                     <Text style={[styles.tabText, activeTab === 'OWE' && styles.activeTabText]}>Borçlarım</Text>
-                </TouchableOpacity>
+                </Touchable>
 
-                <TouchableOpacity
+                <Touchable
                     style={[styles.tab, activeTab === 'RECEIVABLE' && { borderBottomColor: colors.receivable }]}
                     onPress={() => setActiveTab('RECEIVABLE')}
                 >
                     <Text style={[styles.tabText, activeTab === 'RECEIVABLE' && styles.activeTabText]}>Alacaklarım</Text>
-                </TouchableOpacity>
+                </Touchable>
 
-                <TouchableOpacity
+                <Touchable
                     style={[styles.tab, activeTab === 'INSTALLMENTS' && { borderBottomColor: colors.primary }]}
                     onPress={() => setActiveTab('INSTALLMENTS')}
                 >
                     <Text style={[styles.tabText, activeTab === 'INSTALLMENTS' && styles.activeTabText]}>Taksitler</Text>
-                </TouchableOpacity>
+                </Touchable>
             </View>
 
             {/* List */}
@@ -405,6 +432,7 @@ export default function DebtsScreen() {
                     renderItem={renderItem}
                     keyExtractor={item => item.id}
                     contentContainerStyle={styles.listContent}
+                    ListFooterComponent={renderSettledFooter}
                     ListEmptyComponent={
                         <View style={styles.emptyState}>
                             <Text style={styles.emptyText}>
@@ -416,13 +444,13 @@ export default function DebtsScreen() {
             )}
 
             {/* FAB Add Button */}
-            <TouchableOpacity
+            <Touchable
                 style={styles.fab}
                 onPress={activeTab === 'INSTALLMENTS' ? () => setInstallmentFormVisible(true) : openAddModal}
                 accessibilityLabel={activeTab === 'INSTALLMENTS' ? 'Taksitli alışveriş ekle' : 'Kayıt ekle'}
             >
                 <Text style={styles.fabText}>+</Text>
-            </TouchableOpacity>
+            </Touchable>
 
             {/* Card installment purchase (same form as İşlemler, preset to installments) */}
             <TransactionForm
@@ -494,7 +522,7 @@ export default function DebtsScreen() {
                         <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Vade Tarihi</Text>
-                                <TouchableOpacity
+                                <Touchable
                                     style={styles.dateButton}
                                     onPress={() => setShowDuePicker(true)}
                                 >
@@ -502,16 +530,16 @@ export default function DebtsScreen() {
                                         {dueDate ? dueDate.toLocaleDateString('tr-TR') : 'Seçiniz'}
                                     </Text>
                                     {dueDate && (
-                                        <TouchableOpacity
+                                        <Touchable
                                             style={styles.clearButton}
                                             onPress={() => setDueDate(null)}
                                             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                                             accessibilityLabel="Vade tarihini temizle"
                                         >
                                             <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
-                                        </TouchableOpacity>
+                                        </Touchable>
                                     )}
-                                </TouchableOpacity>
+                                </Touchable>
                                 {showDuePicker && (
                                     <DateTimePicker
                                         value={dueDate || new Date()}
@@ -524,7 +552,7 @@ export default function DebtsScreen() {
 
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>Hatırlatma</Text>
-                                <TouchableOpacity
+                                <Touchable
                                     style={styles.dateButton}
                                     onPress={openReminderPicker}
                                 >
@@ -532,16 +560,16 @@ export default function DebtsScreen() {
                                         {reminderDate ? reminderDate.toLocaleDateString('tr-TR') + ' ' + reminderDate.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : 'Yok'}
                                     </Text>
                                     {reminderDate && (
-                                        <TouchableOpacity
+                                        <Touchable
                                             style={styles.clearButton}
                                             onPress={() => setReminderDate(null)}
                                             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                                             accessibilityLabel="Hatırlatmayı kaldır"
                                         >
                                             <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
-                                        </TouchableOpacity>
+                                        </Touchable>
                                     )}
-                                </TouchableOpacity>
+                                </Touchable>
                                 {showReminderPicker && (
                                     <DateTimePicker
                                         value={reminderDate || new Date()}
@@ -564,23 +592,36 @@ export default function DebtsScreen() {
                         />
 
                         <View style={styles.modalButtons}>
-                            <TouchableOpacity style={styles.cancelButton} onPress={closeFormModal}>
+                            <Touchable style={styles.cancelButton} onPress={closeFormModal}>
                                 <Text style={styles.cancelButtonText}>İptal</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={styles.saveButton} onPress={handleSave} disabled={saving}>
+                            </Touchable>
+                            <Touchable style={styles.saveButton} onPress={handleSave} disabled={saving}>
                                 {saving ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.saveButtonText}>{editingDebt ? 'Güncelle' : 'Kaydet'}</Text>}
-                            </TouchableOpacity>
+                            </Touchable>
                         </View>
 
+                        {editingDebt && editingDebt.remaining_amount < editingDebt.amount && (
+                            <Touchable style={styles.deleteDebtButton} onPress={() => openHistory(editingDebt)}>
+                                <Ionicons name="time-outline" size={16} color={colors.primary} />
+                                <Text style={[styles.deleteDebtText, { color: colors.primary }]}>Ödeme Geçmişi</Text>
+                            </Touchable>
+                        )}
+
                         {editingDebt && (
-                            <TouchableOpacity style={styles.deleteDebtButton} onPress={handleDeleteDebt}>
+                            <Touchable style={styles.deleteDebtButton} onPress={handleDeleteDebt}>
                                 <Ionicons name="trash-outline" size={16} color={colors.error} />
                                 <Text style={styles.deleteDebtText}>Kaydı Sil</Text>
-                            </TouchableOpacity>
+                            </Touchable>
                         )}
                     </View>
                 </View>
             </Modal>
+
+            <DebtHistoryModal
+                debtId={historyDebtId}
+                onClose={() => setHistoryDebtId(null)}
+                onChanged={fetchDebts}
+            />
 
             {/* Partial Payment Modal */}
             <Modal
@@ -632,12 +673,12 @@ export default function DebtsScreen() {
                         />
 
                         <View style={styles.modalButtons}>
-                            <TouchableOpacity style={styles.cancelButton} onPress={() => setPaymentModalVisible(false)}>
+                            <Touchable style={styles.cancelButton} onPress={() => setPaymentModalVisible(false)}>
                                 <Text style={styles.cancelButtonText}>İptal</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={styles.saveButton} onPress={handlePartialPayment} disabled={payingLoading}>
+                            </Touchable>
+                            <Touchable style={styles.saveButton} onPress={handlePartialPayment} disabled={payingLoading}>
                                 {payingLoading ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.saveButtonText}>{selectedDebt?.type === 'RECEIVABLE' ? 'Tahsil Et' : 'Öde'}</Text>}
-                            </TouchableOpacity>
+                            </Touchable>
                         </View>
                     </View>
                 </View>
@@ -668,12 +709,21 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
     date: { fontSize: 12, color: colors.textTertiary },
     footerButtons: { flexDirection: 'row', gap: 8 },
-    payButton: { backgroundColor: colors.receivable + '1F', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+    payButton: { backgroundColor: colors.receivable + '1F', paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderRadius: 8 },
     payButtonText: { fontSize: 12, fontWeight: '600', color: colors.receivable },
-    settleButton: { backgroundColor: colors.surfaceMuted, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+    settleButton: { backgroundColor: colors.surfaceMuted, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderRadius: 8 },
     settleButtonText: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
     paymentInfo: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: 12 },
     paymentHint: { fontSize: 12, color: colors.textTertiary, textAlign: 'center', marginTop: -6, marginBottom: 8 },
+
+    historyLink: { color: colors.primary, fontWeight: '600' },
+    settledSection: { marginTop: 8 },
+    settledToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 4 },
+    settledToggleText: { fontSize: 15, fontWeight: '600', color: colors.textSecondary },
+    settledRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, minHeight: 56, marginTop: 8 },
+    settledText: { flex: 1 },
+    settledName: { fontSize: 15, fontWeight: '600', color: colors.textSecondary },
+    settledAmount: { fontSize: 14, fontWeight: '600', color: colors.textSecondary, fontVariant: ['tabular-nums'] },
 
     emptyState: { alignItems: 'center', marginTop: 50 },
     emptyText: { color: colors.textTertiary, fontSize: 16 },

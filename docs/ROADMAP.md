@@ -25,13 +25,13 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [ ] Kalan ortak bileşenler: `Screen`, `Card`, `AmountText`, `Button`, `FormField`, `ListRow`, `EmptyState`, `Sheet`
 - [x] Income, Expense, Debts temaya bağlandı; header + tab bar temalı
 - [x] Settings ve Dashboard'u taşı; çift başlık (BUG-03); App/StatusBar/navigation teması
-- [ ] TD-04 kalanı (Pressable, dokunma hedefleri) — ortak `Button` bileşeniyle birlikte
-- [ ] Emoji kaldır, Pressable + ripple, dokunma hedefleri
+- [x] TD-04 kalanı (Pressable, dokunma hedefleri) — 2026-10-30, `components/Touchable`
+- [x] Emoji kaldır, Pressable + ripple, dokunma hedefleri
 - Doğrulama: her ekran açık/koyu ekran görüntüsü; kontrol listesi.
 
 ## Faz 3 — Kategoriler ve düzenleme
 - [x] Gelir/gider formunda kategori seçimi (ikonlu ızgara) (BUG-08) — 2026-10-27, şema v2
-- [ ] Kategori yönetimi (ekle/arşivle) — Ayarlar altında
+- [x] Kategori yönetimi (ekle/düzenle/arşivle/geri al) — 2026-10-30, Ayarlar > Kategoriler
 - [x] Kayıt düzenleme: gelir, gider (FEAT-05) — 2026-10-27
 - [x] Borç düzenleme + silme (FEAT-05 kalanı), vade/hatırlatma temizleme (BUG-18) — 2026-10-27
 - [x] Listede ay seçimi (BUG-10) — 2026-10-27, `MonthSelector` (+ BUG-19)
@@ -68,7 +68,7 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 
 ## Ara adım — Zümrüt tema (2026-10-28, kullanıcı isteği): açık tema onaylandı
 - [x] Açık/koyu yeşil palet (bkz. DESIGN_SYSTEM), `readableTextOn`, splash `#047857` (rebuild'de görünür), Ayarlar kaydırılabilir
-- [x] Koyu tema rev. 2 (2026-10-29): nötr antrasit katmanlar + zümrüt gradyanlı `HeroCard` (3 ekran). Kullanıcı onayı bekliyor
+- [x] Koyu tema rev. 2 (2026-10-29): nötr antrasit katmanlar + zümrüt gradyanlı `HeroCard` (3 ekran). Kullanıcı onayladı (`ee56981`)
 
 ## Faz 6 — Kredi kartı taksitleri ✅ (2026-10-29, cihazda doğrulandı) (K4, K8)
 - [x] Migration v6: `installment_plans` + `transactions.installment_plan_id/installment_no` + `accounts.due_notification_id`. Ayrı `installments` tablosu yerine her taksit kendi ayına tarihli gider işlemi (K8)
@@ -76,13 +76,20 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [x] Borçlar > **Taksitler** sekmesi: bu ayın taksit yükü, devam eden planlar, ilerleme (ödendi/toplam), sonraki taksit, kalan; plana dokun = sil; + taksitli alışveriş (kart önseçili)
 - [x] İşlemler'de "Taksit i/N" etiketi; taksit tekil düzenlenmez, silmek planı siler
 - [x] Kart son ödeme günü aylık hatırlatması (bir gün önce 10:00, MONTHLY trigger); ekle/düzenle/arşivle ve içe aktarmada senkron (FEAT-03)
-- [ ] Borç ödeme geçmişi listesi (FEAT-06 kalanı) — ileri iş
+- [x] Borç ödeme geçmişi + kapanan kayıtlar (FEAT-06) — 2026-10-30
 
 ## Ara adım — Dashboard yenileme ✅ (2026-10-27, kullanıcı isteği)
 - [x] Bar grafik yerine: ay neti kahraman kartı + gelir/gider + "gelirin %X'i harcandı" çubuğu, kategori bazlı harcama dağılımı (ilk 5 + Diğer), borç durumu kutuları, döviz/altın aylık netleri. Faz 7 bunun üzerine kurulacak.
 
-## Faz 7 — Net varlık panosu
-- [ ] Dashboard: toplam net varlık (TRY), hesap/yatırım/borç dağılımı, aylık nakit akışı (FEAT-04, BUG-09, TD-08)
+## Faz 7 — Net varlık panosu ✅ (2026-10-30, cihaz testi kullanıcıda)
+- [x] Dashboard: toplam net varlık (TRY), hesap/yatırım/alacak/kart borcu/borç dağılımı (FEAT-04, BUG-09). Aylık nakit akışı zaten hero kartta.
+
+## Yayın hazırlığı (2026-10-30, kullanıcı kararı: APK ile dağıtım)
+- [x] Kalan işler: kategori yönetimi, yedek güvenliği (BUG-11), borç geçmişi (FEAT-06), BUG-22, TD-01/04/10, BUG-12
+- [x] `eas.json` `preview`: APK (`buildType: apk`), `autoIncrement` (versionCode EAS'ta, `appVersionSource: remote`); Ayarlar sürümü `expo-constants`'tan
+- [ ] Kullanıcı: telefonda test, commit, `npx eas-cli login` + `npx eas-cli build -p android --profile preview` (ilk derlemede EAS imza anahtarı üretir ve saklar)
+- [ ] Kullanıcı: test verilerini sıfırla, APK linkini paylaş; kodu GitHub özel repoya gönder
+- Ertelenen: Q5 font (kullanıcı istemedi), TD-07 test altyapısı, ortak `Button`/`Card` bileşenleri
 
 ## Navigasyon notu
 Bottom tab en fazla 5 sekme. Yeni bölümlerle önerilen yapı (Faz 2–4 arasında karar verilecek):
@@ -100,7 +107,8 @@ Bottom tab en fazla 5 sekme. Yeni bölümlerle önerilen yapı (Faz 2–4 arası
 - **K5 (2026-10-27)** Navigasyon: `Özet · İşlemler · Varlıklar · Borçlar · Ayarlar`. Gelir ve Gider tek "İşlemler" sekmesinde (üstte Gelir/Gider seçici, birleşik liste, + ile ekle). "Varlıklar" = hesaplar + yatırımlar.
 - **K6 (2026-10-27)** Para `REAL` kalır; hesaplamalardan sonra yuvarlama (para 2 hane, gram altın 3 hane) (TD-03).
 - **K8 (2026-10-28)** Taksit modeli: plan oluşturulurken N adet tarihli gider işlemi üretilir (tutar ToplamN'e bölünür, kuruş farkı son taksitte; tarih = ilk taksit + i ay, ay sonuna kırpılır). Böylece aylık rapor o ayın taksitini, kart bakiyesi borcun tamamını (limit blokesi) gösterir. "Ödenmiş" = tarihi bugün veya öncesi.
+- **K9 (2026-10-30)** Dağıtım: arkadaşlara APK (EAS `preview` profili), Play Store yok. Paket adı `com.shambaiia.Mizan` kalır. Font değişmez (Q5 kapandı: sistem fontu).
 - **K7 (2026-10-28, varsayılan, kullanıcı değiştirebilir)** Portföy **alış** fiyatıyla değerlenir (bugün bozdursan alacağın); alım formu **satış**, satım formu **alış** fiyatını önerir (düzenlenebilir). Maliyet: ortalama maliyet yöntemi. Yatırım işlemi yalnızca TL hesabına bağlanabilir.
 
 ## Açık kararlar (kullanıcıya sorulacak)
-- **Q5** Font: sistem fontu mu, IBM Plex Sans mı?
+- (Açık karar yok. Q5 -> K9: sistem fontu.)

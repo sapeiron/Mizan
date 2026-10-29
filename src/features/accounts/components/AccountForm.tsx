@@ -3,12 +3,12 @@ import {
     View,
     Text,
     TextInput,
-    TouchableOpacity,
     StyleSheet,
     ActivityIndicator,
     ScrollView,
-    Modal,
+    Modal
 } from 'react-native';
+import { Touchable } from '../../../components/Touchable';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountService } from '../services/AccountService';
@@ -181,9 +181,9 @@ export function AccountForm({ visible, editing, onClose, onSaved }: Props) {
             <View style={[styles.container, { paddingTop: insets.top }]}>
                 {/* Header */}
                 <View style={styles.header}>
-                    <TouchableOpacity onPress={onClose} style={styles.headerButton} accessibilityLabel="Kapat">
+                    <Touchable onPress={onClose} style={styles.headerButton} accessibilityLabel="Kapat">
                         <Ionicons name="close" size={24} color={colors.text} />
-                    </TouchableOpacity>
+                    </Touchable>
                     <Text style={styles.headerTitle}>{editing ? 'Hesabı Düzenle' : 'Yeni Hesap'}</Text>
                     <View style={styles.headerButton} />
                 </View>
@@ -269,22 +269,22 @@ export function AccountForm({ visible, editing, onClose, onSaved }: Props) {
                     )}
 
                     {editing && (
-                        <TouchableOpacity style={styles.archiveButton} onPress={handleArchive}>
+                        <Touchable style={styles.archiveButton} onPress={handleArchive}>
                             <Ionicons name="archive-outline" size={16} color={colors.error} />
                             <Text style={styles.archiveText}>Hesabı Arşivle</Text>
-                        </TouchableOpacity>
+                        </Touchable>
                     )}
                 </ScrollView>
 
                 {/* Footer */}
                 <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
-                    <TouchableOpacity style={styles.saveButton} onPress={handleSave} disabled={saving}>
+                    <Touchable style={styles.saveButton} onPress={handleSave} disabled={saving}>
                         {saving ? (
                             <ActivityIndicator color={colors.onPrimary} />
                         ) : (
                             <Text style={styles.saveButtonText}>{editing ? 'Güncelle' : 'Kaydet'}</Text>
                         )}
-                    </TouchableOpacity>
+                    </Touchable>
                 </View>
             </View>
         </Modal>

@@ -69,8 +69,9 @@ const DEFAULT_CATEGORIES: [id: string, name: string, type: 'INCOME' | 'EXPENSE',
 /**
  * Inserts any missing default category. Runs on every start, so categories
  * must be archived (is_archived = 1), never deleted, or defaults come back.
+ * Also used by backup import (debt payments need cat_debt/cat_debt_collection).
  */
-const seedCategories = async () => {
+export const seedCategories = async () => {
   for (const [id, name, type, icon, color] of DEFAULT_CATEGORIES) {
     await db.runAsync(
       'INSERT OR IGNORE INTO categories (id, name, type, icon, color) VALUES (?, ?, ?, ?, ?)',
@@ -88,7 +89,9 @@ export const clearAllData = async () => {
     // Reminders of deleted records must not fire
     await NotificationService.cancelAll();
 
-    await db.execAsync(`
+    // All or nothing: a failure halfway must not leave half-deleted data
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
             DELETE FROM transactions;
             DELETE FROM debts;
             DELETE FROM categories;
@@ -100,8 +103,9 @@ export const clearAllData = async () => {
             -- Deleting categories triggers needing a re-seed.
         `);
 
-    // Re-seed default tables
-    await seedCategories();
+      // Re-seed default tables
+      await seedCategories();
+    });
     // seedCurrencies check is safe generally.
 
     console.log('All user data cleared and defaults restored.');

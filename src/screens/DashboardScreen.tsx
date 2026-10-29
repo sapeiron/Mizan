@@ -1,10 +1,16 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { Touchable } from '../components/Touchable';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { IncomeService } from '../features/transactions/services/IncomeService';
 import { ExpenseService } from '../features/transactions/services/ExpenseService';
 import { DebtsService } from '../features/transactions/services/DebtsService';
+import { AccountService } from '../features/accounts/services/AccountService';
+import { InvestmentService } from '../features/accounts/services/InvestmentService';
+import { RateService } from '../features/accounts/services/RateService';
+import { computeNetWorth, NetWorth } from '../features/accounts/netWorthCalc';
+import { NetWorthCard } from '../features/accounts/components/NetWorthCard';
 import { CategoryTotal, DebtTotal, ExpenseSummary, IncomeSummary } from '../features/transactions/types';
 import { MonthSelector } from '../components/MonthSelector';
 import { HeroCard } from '../components/HeroCard';
@@ -60,6 +66,19 @@ export const DashboardScreen = () => {
     const [oweTotals, setOweTotals] = useState<DebtTotal[]>([]);
     const [receivableTotals, setReceivableTotals] = useState<DebtTotal[]>([]);
     const [loading, setLoading] = useState(true);
+    const [netWorth, setNetWorth] = useState<NetWorth | null>(null);
+
+    // Not month-bound: today's balances, holdings and open debts. Shows cached
+    // rates first, then recomputes if a refresh (network) brings newer ones.
+    const fetchNetWorth = async (owe: DebtTotal[], receivable: DebtTotal[]) => {
+        const [accounts, holdings, cached] = await Promise.all([
+            AccountService.getAccounts(),
+            InvestmentService.getHoldings(),
+            RateService.getCachedRates(),
+        ]);
+        setNetWorth(computeNetWorth(accounts, holdings, owe, receivable, cached));
+        setNetWorth(computeNetWorth(accounts, holdings, owe, receivable, await RateService.getRates()));
+    };
 
     const fetchData = async () => {
         try {
@@ -80,6 +99,8 @@ export const DashboardScreen = () => {
             setBreakdown(categoryRows);
             setOweTotals(owe);
             setReceivableTotals(receivable);
+            setLoading(false);
+            await fetchNetWorth(owe, receivable);
         } catch (error) {
             console.error('Failed to fetch dashboard data', error);
         } finally {
@@ -105,7 +126,7 @@ export const DashboardScreen = () => {
     const hasMonthData = incomeTRY > 0 || expenseTRY > 0 || others.length > 0;
 
     const renderDebtTile = (title: string, icon: 'arrow-up-circle' | 'arrow-down-circle', tint: string, totals: DebtTotal[]) => (
-        <TouchableOpacity
+        <Touchable
             style={styles.debtTile}
             onPress={() => navigation.navigate('Debts')}
             accessibilityHint="Borçlar ekranını açar"
@@ -123,7 +144,7 @@ export const DashboardScreen = () => {
                     </Text>
                 ))
             )}
-        </TouchableOpacity>
+        </Touchable>
     );
 
     return (
@@ -190,6 +211,18 @@ export const DashboardScreen = () => {
                             </View>
                         )}
                     </HeroCard>
+
+                    {/* Net worth today (all currencies in TRY) */}
+                    {netWorth && (
+                        <View style={styles.section}>
+                            <Text style={styles.sectionTitle}>Net varlık</Text>
+                            <NetWorthCard
+                                netWorth={netWorth}
+                                onOpenAssets={() => navigation.navigate('Assets')}
+                                onOpenDebts={() => navigation.navigate('Debts')}
+                            />
+                        </View>
+                    )}
 
                     {/* Spending by category (TRY) */}
                     <View style={styles.section}>

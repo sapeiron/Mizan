@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { Touchable } from '../../../components/Touchable';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { InvestmentService } from '../services/InvestmentService';
@@ -101,10 +102,10 @@ export function InvestmentsSection({ accounts, onChanged }: Props) {
         <>
             <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Yatırımlar</Text>
-                <TouchableOpacity style={styles.headerButton} onPress={() => openForm()} accessibilityLabel="Yatırım al veya sat">
+                <Touchable style={styles.headerButton} onPress={() => openForm()} accessibilityLabel="Yatırım al veya sat">
                     <Ionicons name="add" size={16} color={colors.primary} />
                     <Text style={styles.headerButtonText}>Al / Sat</Text>
-                </TouchableOpacity>
+                </Touchable>
             </View>
 
             {open.length === 0 ? (
@@ -136,7 +137,7 @@ export function InvestmentsSection({ accounts, onChanged }: Props) {
                         const rowPnl = current !== null ? roundAmount(current - h.cost, 'TRY') : null;
                         const tint = meta.group === 'Döviz' ? colors.income : colors.gold;
                         return (
-                            <TouchableOpacity
+                            <Touchable
                                 key={h.asset}
                                 style={styles.holdingRow}
                                 onPress={() => navigation.navigate('InvestmentDetail', { asset: h.asset })}
@@ -161,7 +162,7 @@ export function InvestmentsSection({ accounts, onChanged }: Props) {
                                         </Text>
                                     )}
                                 </View>
-                            </TouchableOpacity>
+                            </Touchable>
                         );
                     })}
                 </View>
@@ -172,7 +173,7 @@ export function InvestmentsSection({ accounts, onChanged }: Props) {
                     {closed.map(h => {
                         const realized = roundAmount(h.realized, 'TRY');
                         return (
-                            <TouchableOpacity
+                            <Touchable
                                 key={h.asset}
                                 style={styles.closedRow}
                                 onPress={() => navigation.navigate('InvestmentDetail', { asset: h.asset })}
@@ -181,7 +182,7 @@ export function InvestmentsSection({ accounts, onChanged }: Props) {
                                 <Text style={[styles.closedText, { color: realized >= 0 ? colors.income : colors.expense }]}>
                                     {signed(realized)}
                                 </Text>
-                            </TouchableOpacity>
+                            </Touchable>
                         );
                     })}
                 </View>
@@ -190,7 +191,7 @@ export function InvestmentsSection({ accounts, onChanged }: Props) {
             {/* Market prices */}
             <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Güncel fiyatlar</Text>
-                <TouchableOpacity
+                <Touchable
                     style={styles.headerButton}
                     onPress={refreshRates}
                     disabled={refreshing}
@@ -202,7 +203,7 @@ export function InvestmentsSection({ accounts, onChanged }: Props) {
                         <Ionicons name="refresh" size={16} color={colors.primary} />
                     )}
                     <Text style={styles.headerButtonText}>Yenile</Text>
-                </TouchableOpacity>
+                </Touchable>
             </View>
             <View style={styles.card}>
                 <View style={styles.rateHeaderRow}>

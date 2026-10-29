@@ -38,11 +38,11 @@ Zümrüt tema (2026-10-28). Açık: derin zümrüt + hafif yeşil tonlu zemin (k
 
 **Renkli zemin üstü yazı:** `readableTextOn(bg)` (`colors.ts`) beyaz ile `#06120D` arasından kontrastı yüksek olanı seçer. Açık temada koyu tonlar -> beyaz, koyu temada parlak tonlar -> koyu yazı. Renkli zeminli her buton/çip bunu kullanır (`SegmentedControl`, `AppDialog`, form kaydet butonları, Al/Sat, Tüm Verileri Sil). `onPrimary` yalnız `primary` zemin için.
 
-Kural: bileşenlerde ham hex yok; her renk `useTheme().colors` üzerinden. Renk tek başına anlam taşımaz: gelir/gider ayrımı ayrıca işaret (+/−) veya ikonla gösterilir.
+Kural: bileşenlerde ham hex yok; her renk `useTheme().colors` üzerinden. İstisna: kategori renkleri kullanıcı verisidir (`options.CATEGORY_COLORS`, DB'de saklanır), yalnız ikonla birlikte ton olarak kullanılır. Renk tek başına anlam taşımaz: gelir/gider ayrımı ayrıca işaret (+/−) veya ikonla gösterilir.
 
 ## Tipografi
 
-- Font: sistem fontu (Roboto / SF). Opsiyonel: skill'in finans önerisi **IBM Plex Sans** (`expo-font` gerektirir; açık karar, bkz. ROADMAP).
+- Font: sistem fontu (Roboto / SF). IBM Plex Sans önerisi kullanıcı kararıyla alınmadı (K9).
 - Tüm tutarlarda `fontVariant: ['tabular-nums']` (rakamlar hizalı).
 - Ölçek: `display 32/700` (toplam bakiye) · `title 20/700` · `heading 17/600` · `body 15/400` · `label 13/500` · `caption 12/400`. Gövde metni 12'nin altına inmez.
 
@@ -55,7 +55,7 @@ Kural: bileşenlerde ham hex yok; her renk `useTheme().colors` üzerinden. Renk 
 
 ## Etkileşim
 
-- `Pressable` kullan, `TouchableOpacity` değil. Android'de `android_ripple`, iOS'ta basılıyken opaklık 0.7.
+- `Pressable` kullan, `TouchableOpacity` değil. Android'de `android_ripple`, iOS'ta basılıyken opaklık 0.7. Basit butonlar için `components/Touchable` (Pressable + opaklık 0.7); ripple istenen satır/kartlarda `Pressable` + `android_ripple` + `overflow: 'hidden'`.
 - Her async eylemde yükleme durumu; buton yükleme sırasında devre dışı.
 - Yıkıcı eylemler onay ister; başarılı ekleme için `Alert` yerine sessiz geri bildirim (liste güncellenir, form temizlenir).
 - Animasyon 150–250 ms; çıkış girişten kısa.

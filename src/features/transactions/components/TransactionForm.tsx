@@ -3,13 +3,13 @@ import {
     View,
     Text,
     TextInput,
-    TouchableOpacity,
     StyleSheet,
     ActivityIndicator,
     ScrollView,
     Platform,
-    Modal,
+    Modal
 } from 'react-native';
+import { Touchable } from '../../../components/Touchable';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -139,10 +139,10 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
 
     useEffect(() => {
         if (!visible) return;
-        CategoryService.getCategories(type)
+        CategoryService.getCategories(type, editing?.category_id)
             .then(setCategories)
             .catch(error => console.error('Failed to load categories', error));
-    }, [visible, type]);
+    }, [visible, type, editing]);
 
     const changeType = (next: TransactionType) => {
         setType(next);
@@ -186,9 +186,8 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
     const scheduleReminderIfNeeded = async (description: string): Promise<string | undefined> => {
         if (!reminderDate) return undefined;
         try {
-            return await NotificationService.scheduleNotification(
-                'Ödeme Hatırlatması',
-                `${description} için ödeme zamanı yaklaşıyor.`,
+            return await NotificationService.schedulePaymentReminder(
+                description,
                 reminderDate,
                 { screen: 'Dashboard' }
             );
@@ -305,9 +304,9 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
             <View style={[styles.container, { paddingTop: insets.top }]}>
                 {/* Header */}
                 <View style={styles.header}>
-                    <TouchableOpacity onPress={onClose} style={styles.headerButton} accessibilityLabel="Kapat">
+                    <Touchable onPress={onClose} style={styles.headerButton} accessibilityLabel="Kapat">
                         <Ionicons name="close" size={24} color={colors.text} />
-                    </TouchableOpacity>
+                    </Touchable>
                     <Text style={styles.headerTitle}>{title}</Text>
                     <View style={styles.headerButton} />
                 </View>
@@ -399,9 +398,9 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                     <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} />
 
                     <Text style={styles.label}>{useInstallment ? 'İlk Taksit Tarihi' : 'İşlem Tarihi'}</Text>
-                    <TouchableOpacity style={styles.dateButton} onPress={() => setShowTxDatePicker(true)}>
+                    <Touchable style={styles.dateButton} onPress={() => setShowTxDatePicker(true)}>
                         <Text style={styles.dateButtonText}>{txDate.toLocaleDateString('tr-TR')}</Text>
-                    </TouchableOpacity>
+                    </Touchable>
                     {showTxDatePicker && (
                         <DateTimePicker
                             value={txDate}
@@ -416,21 +415,21 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                         <View style={styles.dateRow}>
                             <View style={styles.dateColumn}>
                                 <Text style={styles.label}>Vade Tarihi</Text>
-                                <TouchableOpacity style={styles.dateButton} onPress={() => setShowDuePicker(true)}>
+                                <Touchable style={styles.dateButton} onPress={() => setShowDuePicker(true)}>
                                     <Text style={styles.dateButtonText}>
                                         {dueDate ? dueDate.toLocaleDateString('tr-TR') : 'Seçiniz'}
                                     </Text>
                                     {dueDate && (
-                                        <TouchableOpacity
+                                        <Touchable
                                             style={styles.clearButton}
                                             onPress={() => setDueDate(null)}
                                             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                                             accessibilityLabel="Vade tarihini temizle"
                                         >
                                             <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
-                                        </TouchableOpacity>
+                                        </Touchable>
                                     )}
-                                </TouchableOpacity>
+                                </Touchable>
                                 {showDuePicker && (
                                     <DateTimePicker
                                         value={dueDate || new Date()}
@@ -443,7 +442,7 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
 
                             <View style={styles.dateColumn}>
                                 <Text style={styles.label}>Hatırlatma</Text>
-                                <TouchableOpacity style={styles.dateButton} onPress={openReminderPicker}>
+                                <Touchable style={styles.dateButton} onPress={openReminderPicker}>
                                     <Text style={styles.dateButtonText}>
                                         {reminderDate
                                             ? reminderDate.toLocaleDateString('tr-TR') + ' ' +
@@ -451,16 +450,16 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                                             : 'Yok'}
                                     </Text>
                                     {reminderDate && (
-                                        <TouchableOpacity
+                                        <Touchable
                                             style={styles.clearButton}
                                             onPress={() => setReminderDate(null)}
                                             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                                             accessibilityLabel="Hatırlatmayı kaldır"
                                         >
                                             <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
-                                        </TouchableOpacity>
+                                        </Touchable>
                                     )}
-                                </TouchableOpacity>
+                                </Touchable>
                                 {showReminderPicker && (
                                     <DateTimePicker
                                         value={reminderDate || new Date()}
@@ -487,7 +486,7 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
 
                 {/* Footer */}
                 <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
-                    <TouchableOpacity
+                    <Touchable
                         style={[styles.saveButton, { backgroundColor: saveColor }]}
                         onPress={handleSave}
                         disabled={saving}
@@ -499,7 +498,7 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                                 {editing ? 'Güncelle' : useInstallment ? `${installmentCount} Taksit Oluştur` : 'Kaydet'}
                             </Text>
                         )}
-                    </TouchableOpacity>
+                    </Touchable>
                 </View>
             </View>
         </Modal>

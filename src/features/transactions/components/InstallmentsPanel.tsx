@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { Touchable } from '../../../components/Touchable';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { InstallmentService } from '../services/InstallmentService';
@@ -104,7 +105,7 @@ export function InstallmentsPanel({ reloadKey }: Props) {
                     const finished = plan.next_date === null;
                     const progress = plan.paid_count / plan.installment_count;
                     return (
-                        <TouchableOpacity
+                        <Touchable
                             key={plan.id}
                             style={[styles.planCard, finished && styles.planFinished]}
                             onPress={() => handleDelete(plan)}
@@ -137,7 +138,7 @@ export function InstallmentsPanel({ reloadKey }: Props) {
                                     {formatMoney(plan.remaining_amount, plan.currency_code)}
                                 </Text>
                             )}
-                        </TouchableOpacity>
+                        </Touchable>
                     );
                 })
             )}

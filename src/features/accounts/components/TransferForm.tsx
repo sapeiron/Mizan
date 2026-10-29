@@ -3,13 +3,13 @@ import {
     View,
     Text,
     TextInput,
-    TouchableOpacity,
     StyleSheet,
     ActivityIndicator,
     ScrollView,
     Modal,
-    Platform,
+    Platform
 } from 'react-native';
+import { Touchable } from '../../../components/Touchable';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -103,9 +103,9 @@ export function TransferForm({ visible, accounts, initialFromId, onClose, onSave
             <View style={[styles.container, { paddingTop: insets.top }]}>
                 {/* Header */}
                 <View style={styles.header}>
-                    <TouchableOpacity onPress={onClose} style={styles.headerButton} accessibilityLabel="Kapat">
+                    <Touchable onPress={onClose} style={styles.headerButton} accessibilityLabel="Kapat">
                         <Ionicons name="close" size={24} color={colors.text} />
-                    </TouchableOpacity>
+                    </Touchable>
                     <Text style={styles.headerTitle}>Transfer</Text>
                     <View style={styles.headerButton} />
                 </View>
@@ -168,9 +168,9 @@ export function TransferForm({ visible, accounts, initialFromId, onClose, onSave
                     )}
 
                     <Text style={styles.label}>Tarih</Text>
-                    <TouchableOpacity style={styles.dateButton} onPress={() => setShowDatePicker(true)}>
+                    <Touchable style={styles.dateButton} onPress={() => setShowDatePicker(true)}>
                         <Text style={styles.dateButtonText}>{date.toLocaleDateString('tr-TR')}</Text>
-                    </TouchableOpacity>
+                    </Touchable>
                     {showDatePicker && (
                         <DateTimePicker
                             value={date}
@@ -193,13 +193,13 @@ export function TransferForm({ visible, accounts, initialFromId, onClose, onSave
 
                 {/* Footer */}
                 <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
-                    <TouchableOpacity style={styles.saveButton} onPress={handleSave} disabled={saving}>
+                    <Touchable style={styles.saveButton} onPress={handleSave} disabled={saving}>
                         {saving ? (
                             <ActivityIndicator color={colors.onPrimary} />
                         ) : (
                             <Text style={styles.saveButtonText}>Transferi Kaydet</Text>
                         )}
-                    </TouchableOpacity>
+                    </Touchable>
                 </View>
             </View>
         </Modal>

@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, FlatList } from 'react-native';
+import { Touchable } from '../components/Touchable';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { InvestmentService } from '../features/accounts/services/InvestmentService';
@@ -96,7 +97,7 @@ export default function InvestmentDetailScreen() {
         const isBuy = item.side === 'BUY';
         const accountName = item.account_id ? accountNames.get(item.account_id) : null;
         return (
-            <TouchableOpacity style={styles.row} onPress={() => handleDelete(item)} accessibilityHint="Silmek için dokunun">
+            <Touchable style={styles.row} onPress={() => handleDelete(item)} accessibilityHint="Silmek için dokunun">
                 <View style={[styles.rowIcon, { backgroundColor: (isBuy ? colors.primary : colors.owe) + '26' }]}>
                     <Ionicons name={isBuy ? 'arrow-down' : 'arrow-up'} size={18} color={isBuy ? colors.primary : colors.owe} />
                 </View>
@@ -111,7 +112,7 @@ export default function InvestmentDetailScreen() {
                     </Text>
                 </View>
                 <Text style={styles.rowAmount}>{formatMoney(roundAmount(item.quantity * item.unit_price, 'TRY'), 'TRY')}</Text>
-            </TouchableOpacity>
+            </Touchable>
         );
     };
 
@@ -171,16 +172,16 @@ export default function InvestmentDetailScreen() {
                             )}
 
                             <View style={styles.actions}>
-                                <TouchableOpacity style={[styles.actionButton, { backgroundColor: colors.primary }]} onPress={() => openForm('BUY')}>
+                                <Touchable style={[styles.actionButton, { backgroundColor: colors.primary }]} onPress={() => openForm('BUY')}>
                                     <Text style={[styles.actionText, { color: readableTextOn(colors.primary) }]}>Al</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity
+                                </Touchable>
+                                <Touchable
                                     style={[styles.actionButton, { backgroundColor: colors.owe }, quantity <= 0 && styles.disabled]}
                                     onPress={() => openForm('SELL')}
                                     disabled={quantity <= 0}
                                 >
                                     <Text style={[styles.actionText, { color: readableTextOn(colors.owe) }]}>Sat</Text>
-                                </TouchableOpacity>
+                                </Touchable>
                             </View>
                         </View>
 

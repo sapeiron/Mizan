@@ -24,10 +24,13 @@ const withRoundedBalance = (account: Account): Account => ({
     balance: roundAmount(account.balance, account.currency_code),
 });
 
+// Last day every month has
+const MAX_MONTHLY_DAY = 28;
+
 /**
  * Keeps a credit card's monthly "payment due" reminder in line with the
  * account: cancels the old one, schedules a new one the day before due_day
- * (on the day itself when due_day is 1) at 10:00, or none for other
+ * (on the day itself when due_day is 1, on the 28th for due days 30-31) at 10:00, or none for other
  * account types, cards without a due day and archived accounts.
  */
 const syncDueReminder = async (id: string): Promise<void> => {
@@ -43,14 +46,20 @@ const syncDueReminder = async (id: string): Promise<void> => {
 
     let notificationId: string | null = null;
     if (acc.type === 'CREDIT_CARD' && acc.due_day && !acc.is_archived) {
-        const dayBefore = acc.due_day > 1;
+        // Monthly triggers on day 29-31 are skipped in shorter months (BUG-22),
+        // so later due days are reminded on the 28th instead
+        const reminderDay = acc.due_day > 1 ? Math.min(acc.due_day - 1, MAX_MONTHLY_DAY) : 1;
+        const body =
+            acc.due_day === 1
+                ? `${acc.name} kartının son ödeme günü bugün.`
+                : reminderDay === acc.due_day - 1
+                    ? `${acc.name} kartının son ödeme günü yarın (ayın ${acc.due_day}'i).`
+                    : `${acc.name} kartının son ödeme günü yaklaşıyor (her ayın ${acc.due_day}. günü).`;
         try {
             notificationId = await NotificationService.scheduleMonthly(
                 'Kart ödemesi yaklaşıyor',
-                dayBefore
-                    ? `${acc.name} kartının son ödeme günü yarın (ayın ${acc.due_day}'i).`
-                    : `${acc.name} kartının son ödeme günü bugün.`,
-                dayBefore ? acc.due_day - 1 : 1,
+                body,
+                reminderDay,
                 10,
                 0,
                 { screen: 'Assets' }

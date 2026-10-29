@@ -2,6 +2,22 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-30 — Yayın öncesi tamamlama (kullanıcı: font hariç tüm öneriler + APK)
+
+- **Kategori yönetimi:** `screens/CategoriesScreen` (Ayarlar > Kategoriler; Gider/Gelir, aktif + "Arşivlenenler"), `CategoryForm` (ad, 12 renk, 32 Ionicons simge, canlı önizleme, arşivle/geri al). `CategoryService`: `getAllCategories`, `addCategory`, `updateCategory`, `setArchived`, `SYSTEM_CATEGORY_IDS` (borç kategorileri arşivlenemez); `getCategories(type, includeId)` düzenlenen kaydın arşivli kategorisini gösterir. Seçenekler `options.ts` (`CATEGORY_ICONS`, `CATEGORY_COLORS`: kullanıcı verisi, tema token'ı değil).
+- **Yedek güvenliği (BUG-11):** `core/services/backupValidation.ts` (saf `parseBackup`, `BackupFormatError`); `BackupService.importData` `withTransactionAsync`, hata -> rollback + kullanıcı mesajı, içe aktarmada `seedCategories` (db.ts'ten export). `clearAllData` transaction içinde. Ayarlar hata başlığı "İçe aktarılamadı".
+- **Borç geçmişi (FEAT-06):** `DebtsService.getDebt/getSettledDebts/getPayments`, `DebtPayment` tipi, `DebtHistoryModal`; `DebtsScreen` "Geçmiş" bağlantısı, düzenleme modalında "Ödeme Geçmişi", "Kapanan kayıtlar (N)" altbilgisi.
+- **BUG-22:** kart hatırlatma günü ≤ 28. **TD-10:** `NotificationService.schedulePaymentReminder`. **TD-01/BUG-12:** `DebtsScreen` `formatMoney`. **TD-04:** `components/Touchable` + tüm `TouchableOpacity` göçü (script ile, 13 dosya), Ayarlar Pressable, Borçlar kart butonları 44dp.
+- **Dağıtım:** `eas.json` preview = APK + autoIncrement; `expo-constants` doğrudan bağımlılık (zaten native'de vardı, rebuild gerekmez), Ayarlar sürüm metni `Constants.expoConfig.version`.
+- **Doğrulama:** `tsc` temiz; tsx `parseBackup` 5 senaryo (JSON değil, başka uygulama, eski yedek, bozuk alan, tablo tipi yanlış). Cihaz testi kullanıcıda.
+
+## 2026-10-30 — Faz 7: Net varlık
+
+- **Ne:** `features/accounts/netWorthCalc.ts` (saf `computeNetWorth`): hesaplar (pozitif bakiye = varlık, negatif = kart borcu), yatırımlar (miktar × alış), açık alacak ve borçlar; USD/EUR/altın bugünkü **alış** kuruyla TL'ye (K7). Kuru olmayan kalem toplama eklenmez, `missingRates`'te listelenir. `NetWorthCard` (toplam, oransal yığılmış çubuk, kalem satırları: dokun = Varlıklar/Borçlar, Pressable + ripple). `DashboardScreen`: hero kartın altında "Net varlık" bölümü; önce önbellek kurlarıyla, sonra `RateService.getRates()` ile yeniden hesaplanır (ay seçiminden bağımsız).
+- **Neden:** FEAT-04; BUG-09'un kalan kısmı (gerçek varlık).
+- **Doğrulama:** `tsc` temiz; tsx: 10.000 TL + 100 USD×40 + kart −12.000 + 2 gr altın×5000,123 -> toplam 12.000,25, eksik kur "Çeyrek altın, Euro". Cihaz testi kullanıcıda (kullanıcı: testleri kendisi yapacak).
+- Ayrıca koyu tema rev. 2 kullanıcı onayıyla commit'lendi (`ee56981`).
+
 ## 2026-10-29 — Koyu tema rev. 2: antrasit katmanlar + gradyanlı hero kartlar
 
 - **Neden:** Kullanıcı: açık tema güzel, koyu tema "çok boğuk"; gradyan serbest, yeşil-beyaz hissi.

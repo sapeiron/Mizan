@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
+import { Touchable } from '../components/Touchable';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { AccountService } from '../features/accounts/services/AccountService';
@@ -138,7 +139,7 @@ export default function AccountDetailScreen() {
                 : item.category_name ?? 'İşlem';
 
         return (
-            <TouchableOpacity style={styles.row} onPress={() => handleMovementPress(item)}>
+            <Touchable style={styles.row} onPress={() => handleMovementPress(item)}>
                 <View style={[styles.rowIcon, { backgroundColor: tint + '26' }]}>
                     <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={18} color={tint} />
                 </View>
@@ -152,7 +153,7 @@ export default function AccountDetailScreen() {
                 <Text style={[styles.rowAmount, { color: positive ? colors.income : colors.expense }]}>
                     {positive ? '+' : '−'}{formatMoney(Math.abs(item.signed_amount), account.currency_code)}
                 </Text>
-            </TouchableOpacity>
+            </Touchable>
         );
     };
 
@@ -187,15 +188,15 @@ export default function AccountDetailScreen() {
 
                             <View style={styles.actions}>
                                 {allAccounts.length >= 2 && (
-                                    <TouchableOpacity style={styles.actionButton} onPress={() => setTransferVisible(true)}>
+                                    <Touchable style={styles.actionButton} onPress={() => setTransferVisible(true)}>
                                         <Ionicons name="swap-horizontal" size={18} color={colors.primary} />
                                         <Text style={styles.actionText}>Transfer</Text>
-                                    </TouchableOpacity>
+                                    </Touchable>
                                 )}
-                                <TouchableOpacity style={styles.actionButton} onPress={() => setEditVisible(true)}>
+                                <Touchable style={styles.actionButton} onPress={() => setEditVisible(true)}>
                                     <Ionicons name="create-outline" size={18} color={colors.primary} />
                                     <Text style={styles.actionText}>Düzenle</Text>
-                                </TouchableOpacity>
+                                </Touchable>
                             </View>
                         </View>
 

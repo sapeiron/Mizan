@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ActivityIndicator, ScrollView, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { AppAlert } from '../components/AppDialog';
 import { SegmentedControl, SegmentOption } from '../components/SegmentedControl';
 import { clearAllData } from '../core/database/db';
@@ -87,7 +89,7 @@ export default function SettingsScreen() {
                                 { text: 'Tamam', onPress: goToDashboard }
                             ], 'success');
                         } catch (error: any) {
-                            AppAlert.alert('Hata', error?.message || 'İçe aktarma başarısız oldu.', undefined, 'error');
+                            AppAlert.alert('İçe aktarılamadı', error?.message || 'İçe aktarma başarısız oldu.', undefined, 'error');
                         } finally {
                             setLoading(false);
                         }
@@ -115,6 +117,21 @@ export default function SettingsScreen() {
             </View>
 
             <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Kategoriler</Text>
+
+                <Pressable
+                    onPress={() => navigation.navigate('Categories')}
+                    android_ripple={{ color: colors.surfaceMuted }}
+                    style={({ pressed }) => [styles.card, styles.linkRow, pressed && Platform.OS === 'ios' && styles.pressed]}
+                    accessibilityRole="button"
+                >
+                    <Ionicons name="pricetags" size={20} color={colors.primary} />
+                    <Text style={styles.linkText}>Gelir ve gider kategorilerini düzenle</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+                </Pressable>
+            </View>
+
+            <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Veri Yönetimi</Text>
 
                 <View style={styles.card}>
@@ -122,13 +139,15 @@ export default function SettingsScreen() {
                         Verilerinizi yedeklemek için dışa aktarabilirsiniz. Dosya .json formatında kaydedilecektir.
                     </Text>
 
-                    <TouchableOpacity style={styles.primaryButton} onPress={handleExport} disabled={loading}>
+                    <Pressable style={({ pressed }) => [styles.primaryButton, pressed && Platform.OS === 'ios' && styles.pressed]}
+                        android_ripple={{ color: colors.border }} onPress={handleExport} disabled={loading}>
                         <Text style={styles.primaryButtonText}>Verileri Dışa Aktar</Text>
-                    </TouchableOpacity>
+                    </Pressable>
 
-                    <TouchableOpacity style={styles.secondaryButton} onPress={handleImport} disabled={loading}>
+                    <Pressable style={({ pressed }) => [styles.secondaryButton, pressed && Platform.OS === 'ios' && styles.pressed]}
+                        android_ripple={{ color: colors.border }} onPress={handleImport} disabled={loading}>
                         <Text style={styles.secondaryButtonText}>Verileri İçe Aktar</Text>
-                    </TouchableOpacity>
+                    </Pressable>
                 </View>
 
                 <View style={[styles.card, { marginTop: 20 }]}>
@@ -136,8 +155,9 @@ export default function SettingsScreen() {
                         Bu işlem uygulamadaki tüm girdiğiniz verileri silecek ve uygulamayı ilk haline döndürecektir.
                     </Text>
 
-                    <TouchableOpacity
-                        style={styles.deleteButton}
+                    <Pressable
+                        style={({ pressed }) => [styles.deleteButton, pressed && Platform.OS === 'ios' && styles.pressed]}
+                        android_ripple={{ color: colors.border }}
                         onPress={handleReset}
                         disabled={loading}
                     >
@@ -146,12 +166,12 @@ export default function SettingsScreen() {
                         ) : (
                             <Text style={[styles.primaryButtonText, { color: readableTextOn(colors.error) }]}>Tüm Verileri Sil</Text>
                         )}
-                    </TouchableOpacity>
+                    </Pressable>
                 </View>
             </View>
 
             <View style={styles.footer}>
-                <Text style={styles.version}>Mizan v1.0.0</Text>
+                <Text style={styles.version}>Mizan v{Constants.expoConfig?.version ?? '1.0.0'}</Text>
             </View>
         </ScrollView>
     );
@@ -190,6 +210,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         lineHeight: 20,
     },
     primaryButton: {
+        overflow: 'hidden',
         backgroundColor: colors.primary,
         minHeight: 48,
         borderRadius: 10,
@@ -202,6 +223,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         fontSize: 16,
     },
     secondaryButton: {
+        overflow: 'hidden',
         marginTop: 12,
         backgroundColor: colors.surfaceMuted,
         borderWidth: 1,
@@ -216,7 +238,24 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         fontWeight: 'bold',
         fontSize: 16,
     },
+    pressed: {
+        opacity: 0.7,
+    },
+    linkRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingVertical: 16,
+        overflow: 'hidden',
+    },
+    linkText: {
+        flex: 1,
+        fontSize: 15,
+        fontWeight: '600',
+        color: colors.text,
+    },
     deleteButton: {
+        overflow: 'hidden',
         backgroundColor: colors.error,
         minHeight: 48,
         borderRadius: 10,

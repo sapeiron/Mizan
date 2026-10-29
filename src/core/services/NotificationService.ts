@@ -79,6 +79,18 @@ export const NotificationService = {
     },
 
     /**
+     * One-off "payment due" reminder of an expense or debt. Single source of
+     * the texts (TD-10): forms and backup import all use it.
+     */
+    schedulePaymentReminder: (name: string, date: Date, data: Record<string, any>): Promise<string> =>
+        NotificationService.scheduleNotification(
+            'Ödeme Hatırlatması',
+            `${name} için ödeme zamanı yaklaşıyor.`,
+            date,
+            data
+        ),
+
+    /**
      * Schedules a notification repeating every month on `day` (1-31) at
      * hour:minute. Months shorter than `day` may be skipped by the OS.
      */

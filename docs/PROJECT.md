@@ -32,7 +32,9 @@ Metro çalışırken **yeni klasör** eklenirse (ör. `src/features/accounts/`) 
 
 Paket kaldırmadan önce: yalnızca `src/` import'larına değil, diğer paketlerin `peerDependencies`'ine de bak (`grep -l "<paket>" node_modules/*/package.json`).
 
-Çalıştırma: `npx expo run:android` (native build, fiziksel cihaz: Samsung Galaxy S23 `SM_S911B`, USB). `adb` PATH'te değil: `$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe`. Git: çalışma dalı `dev`, kararlı dal `main`. `android/` ve `ios/` gitignore'da (prebuild ile üretilir). Paket adı: `com.shambaiia.Mizan`. EAS projectId `app.json`'da.
+Çalıştırma: `npx expo run:android` (native build, fiziksel cihaz: Samsung Galaxy S23 `SM_S911B`, USB). `adb` PATH'te değil: `$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe`. Git: çalışma dalı `dev`, kararlı dal `main`. `android/` ve `ios/` gitignore'da (prebuild ile üretilir). Paket adı: `com.shambaiia.Mizan` (kalıcı, dağıtıldı sayılır). EAS projectId `app.json`'da.
+
+Dağıtım (K9): APK, `npx eas-cli build -p android --profile preview` (EAS bulutunda; `/android` gitignore'da olduğundan prebuild `app.json`'dan üretir, native ayarlar app.json'da tutulmalı). İmza anahtarı EAS'ta saklanır; kaybolursa güncelleme kurulamaz. versionCode EAS'ta otomatik artar; kullanıcıya görünen sürüm `app.json` `version`.
 
 ## Dosya haritası
 
@@ -43,13 +45,15 @@ src/
   core/
     database/db.ts            initDatabase (FK + migration + seed), clearAllData, getDB
     database/migrations.ts    Sürümlü şema migration'ları (user_version)
-    services/BackupService.ts JSON dışa/içe aktarma (içe aktarma tüm tabloları siler)
+    services/BackupService.ts JSON dışa/içe aktarma; içe aktarma önce parseBackup ile doğrular, sonra tek transaction'da değiştirir (hata = eski veri korunur)
+    services/backupValidation.ts Saf: parseBackup (JSON, meta.app, tablolar, zorunlu alanlar), BackupFormatError
     services/NotificationService.ts  local bildirim kanal/izin/planlama/iptal
     theme/colors.ts           lightColors / darkColors (yalnızca Dashboard kullanıyor)
     theme/ThemeContext.tsx    light | dark | system
   core/utils/format.ts        toLocalDateString, parseLocalDate, parseAmount, amountToInput, formatMoney, roundAmount
   core/utils/pickDateTime.ts  pickDateTimeAndroid (Android'de datetime modu yok: tarih + saat diyaloğu)
   components/
+    Touchable.tsx             Pressable + basılıyken opaklık; TouchableOpacity yerine her yerde (TD-04)
     SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)
     AppDialog.tsx             AppDialogHost + AppAlert.alert (Alert.alert yerine, temalı)
     CategoryPicker.tsx        Kategori ikon ızgarası (4'lü)
@@ -63,6 +67,8 @@ src/
     services/InvestmentService.ts   getHoldings, getTransactions(asset), addTransaction (satış ≤ eldeki, TL hesap), deleteTransaction (sonraki satışı bozmuyorsa)
     investmentAssets.ts             INVESTMENT_ASSETS (etiket, birim, ondalık, ikon, Truncgil anahtarı), ASSET_ORDER, formatQuantity, roundQuantity
     investmentCalc.ts               Saf: computeHoldings, parseTruncgil, parseFallbackRates (Node/tsx ile test edilir)
+    netWorthCalc.ts                 Saf: computeNetWorth (hesap/yatırım/alacak/kart borcu/borç -> TL, alış kuru; eksik kurlar listelenir)
+    components/NetWorthCard.tsx     Özet'teki net varlık kartı (toplam, yığılmış çubuk, kalem satırları)
     components/InvestmentForm.tsx   Al/Sat, varlık ızgarası, miktar, birim fiyat (piyasa önerisi), toplam, TL hesap, tarih
     components/InvestmentsSection.tsx Varlıklar'daki yatırım bloğu: portföy, pozisyonlar, güncel fiyatlar + Yenile
     components/AccountForm.tsx      Tam ekran hesap ekle/düzenle/arşivle modalı
@@ -70,12 +76,14 @@ src/
   features/transactions/
     components/TransactionForm.tsx  Tam ekran gelir/gider ekle-düzenle modalı (vade/hatırlatma yalnız giderde; kartta Taksitli seçeneği, presetInstallment)
     components/InstallmentsPanel.tsx Borçlar > Taksitler sekmesi içeriği
+    components/CategoryForm.tsx     Kategori ekle/düzenle (ad, renk, simge), arşivle/geri al
+    components/DebtHistoryModal.tsx Borç geçmişi: toplam/ödenen/kalan, ödemeler (dokun = geri al), kapanmışı sil
     services/InstallmentService.ts  createPlan, deletePlan, getPlans (ilerleme), getMonthlyTotals
     installmentCalc.ts              Saf: addMonthsClamped, splitInstallments
     services/TransactionService.ts  getMonthlyTransactions (gelir+gider, kategori join)
     options.ts                CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS
     types/index.ts            Transaction, Debt, DTO'lar, CurrencyCode, GoldType
-    services/CategoryService.ts getCategories(type) (arşivlenmemiş)
+    services/CategoryService.ts getCategories(type, includeId), getAllCategories, add/update, setArchived; SYSTEM_CATEGORY_IDS
     services/IncomeService.ts add / update / getMonthly (kategori join) / getMonthlySummary / delete (soft)
     services/ExpenseService.ts aynı; update ve delete eski bildirimi iptal eder
     services/DebtsService.ts  add / update (ödenen korunur) / delete (kalıcı) / getActive / addPayment (gelir/gider kaydı, isteğe bağlı hesap) / revertPayment / getDebtSummary
@@ -83,13 +91,14 @@ src/
     RootNavigator.tsx         Stack: "Root" -> TabNavigator; "AccountDetail" (header açık)
     TabNavigator.tsx          Dashboard, Transactions, Assets, Debts, Settings (K5)
   screens/
-    DashboardScreen.tsx       MonthSelector; ay neti (TL) + gelir/gider + harcama oranı; kategori dağılımı (TL, ilk 5 + Diğer); borç durumu; döviz/altın netleri. Grafik kütüphanesi şu an kullanılmıyor (paket peer-dep nedeniyle duruyor)
+    DashboardScreen.tsx       MonthSelector; ay neti (TL) + gelir/gider + harcama oranı; net varlık (ay bağımsız, NetWorthCard); kategori dağılımı (TL, ilk 5 + Diğer); borç durumu; döviz/altın netleri. Grafik kütüphanesi şu an kullanılmıyor (paket peer-dep nedeniyle duruyor)
     AccountDetailScreen.tsx   Stack ekranı (RootNavigator "AccountDetail", param accountId): bakiye kartı, Transfer/Düzenle, hareketler (işlem/transfer/yatırım); transfere dokun = sil, yatırıma dokun = yatırım detayı
     InvestmentDetailScreen.tsx Stack ekranı ("InvestmentDetail", param asset): pozisyon özeti, Al/Sat, işlem geçmişi (dokun = sil)
     AssetsScreen.tsx          "Varlıklar" (karta dokun = detay, basılı tut = düzenle, ≥2 hesapta Transfer): para birimi başına net (varlık − kart borcu), hesap listesi (kartta limit/kullanılabilir/kesim/son ödeme), yatırımlar yer tutucu, FAB
     TransactionsScreen.tsx    "İşlemler" sekmesi: MonthSelector, ay TL toplamları, Tümü/Gelir/Gider filtresi, birleşik liste, FAB, silme (debt_id -> revertPayment)
-    DebtsScreen.tsx           Borçlarım/Alacaklarım sekmesi, FAB, ekle/düzenle/sil modalı (editingDebt), kısmi ödeme modalı
-    SettingsScreen.tsx        Tema seçimi, yedek dışa/içe aktar, tüm veriyi sil (temasız)
+    DebtsScreen.tsx           Borçlarım/Alacaklarım/Taksitler sekmeleri, FAB, ekle/düzenle/sil modalı (editingDebt), kısmi ödeme modalı, "Kapanan kayıtlar" + DebtHistoryModal
+    SettingsScreen.tsx        Tema, Kategoriler bağlantısı, yedek dışa/içe aktar, tüm veriyi sil, sürüm (expo-constants)
+    CategoriesScreen.tsx      Stack "Categories": Gider/Gelir kategorileri, arşivlenenler, CategoryForm
 ```
 
 ## Veri modeli (SQLite)

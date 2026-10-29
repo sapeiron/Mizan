@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { TabNavigator } from './TabNavigator';
 import AccountDetailScreen from '../screens/AccountDetailScreen';
 import InvestmentDetailScreen from '../screens/InvestmentDetailScreen';
+import CategoriesScreen from '../screens/CategoriesScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -21,6 +22,11 @@ export const RootNavigator = () => {
                 name="InvestmentDetail"
                 component={InvestmentDetailScreen}
                 options={{ headerShown: true, title: 'Yatırım', headerShadowVisible: false }}
+            />
+            <Stack.Screen
+                name="Categories"
+                component={CategoriesScreen}
+                options={{ headerShown: true, title: 'Kategoriler', headerShadowVisible: false }}
             />
         </Stack.Navigator>
     );

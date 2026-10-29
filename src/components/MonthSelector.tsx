@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { Touchable } from './Touchable';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../core/theme/ThemeContext';
 
@@ -26,13 +27,13 @@ export function MonthSelector({ value, onChange }: Props) {
 
     return (
         <View style={[styles.container, { backgroundColor: colors.surfaceMuted }]}>
-            <TouchableOpacity onPress={() => shift(-1)} style={styles.button} accessibilityLabel="Önceki ay">
+            <Touchable onPress={() => shift(-1)} style={styles.button} accessibilityLabel="Önceki ay">
                 <Ionicons name="chevron-back" size={22} color={colors.text} />
-            </TouchableOpacity>
+            </Touchable>
 
             <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
 
-            <TouchableOpacity
+            <Touchable
                 onPress={() => shift(1)}
                 style={[styles.button, isNextDisabled && styles.buttonDisabled]}
                 disabled={isNextDisabled}
@@ -43,7 +44,7 @@ export function MonthSelector({ value, onChange }: Props) {
                     size={22}
                     color={isNextDisabled ? colors.textTertiary : colors.text}
                 />
-            </TouchableOpacity>
+            </Touchable>
         </View>
     );
 }

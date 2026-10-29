@@ -3,14 +3,14 @@ import {
     View,
     Text,
     TextInput,
-    TouchableOpacity,
     Pressable,
     StyleSheet,
     ActivityIndicator,
     ScrollView,
     Modal,
-    Platform,
+    Platform
 } from 'react-native';
+import { Touchable } from '../../../components/Touchable';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -129,9 +129,9 @@ export function InvestmentForm({ visible, rates, holdings, accounts, initialAsse
             <View style={[styles.container, { paddingTop: insets.top }]}>
                 {/* Header */}
                 <View style={styles.header}>
-                    <TouchableOpacity onPress={onClose} style={styles.headerButton} accessibilityLabel="Kapat">
+                    <Touchable onPress={onClose} style={styles.headerButton} accessibilityLabel="Kapat">
                         <Ionicons name="close" size={24} color={colors.text} />
-                    </TouchableOpacity>
+                    </Touchable>
                     <Text style={styles.headerTitle}>{isBuy ? 'Yatırım Al' : 'Yatırım Sat'}</Text>
                     <View style={styles.headerButton} />
                 </View>
@@ -218,9 +218,9 @@ export function InvestmentForm({ visible, rates, holdings, accounts, initialAsse
                     )}
 
                     <Text style={styles.label}>Tarih</Text>
-                    <TouchableOpacity style={styles.dateButton} onPress={() => setShowDatePicker(true)}>
+                    <Touchable style={styles.dateButton} onPress={() => setShowDatePicker(true)}>
                         <Text style={styles.dateButtonText}>{date.toLocaleDateString('tr-TR')}</Text>
-                    </TouchableOpacity>
+                    </Touchable>
                     {showDatePicker && (
                         <DateTimePicker
                             value={date}
@@ -243,7 +243,7 @@ export function InvestmentForm({ visible, rates, holdings, accounts, initialAsse
 
                 {/* Footer */}
                 <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
-                    <TouchableOpacity
+                    <Touchable
                         style={[styles.saveButton, { backgroundColor: saveColor }]}
                         onPress={handleSave}
                         disabled={saving}
@@ -255,7 +255,7 @@ export function InvestmentForm({ visible, rates, holdings, accounts, initialAsse
                                 {isBuy ? 'Alımı Kaydet' : 'Satışı Kaydet'}
                             </Text>
                         )}
-                    </TouchableOpacity>
+                    </Touchable>
                 </View>
             </View>
         </Modal>

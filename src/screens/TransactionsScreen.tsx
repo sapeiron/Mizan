@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
+import { Touchable } from '../components/Touchable';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { TransactionService } from '../features/transactions/services/TransactionService';
@@ -141,7 +142,7 @@ export default function TransactionsScreen() {
         const isExpense = item.type === 'EXPENSE';
         const tint = item.category_color ?? (isExpense ? colors.expense : colors.income);
         return (
-            <TouchableOpacity style={styles.recordCard} onPress={() => openEdit(item)} accessibilityHint="Düzenlemek için dokunun">
+            <Touchable style={styles.recordCard} onPress={() => openEdit(item)} accessibilityHint="Düzenlemek için dokunun">
                 <View style={[styles.recordIcon, { backgroundColor: tint + '26' }]}>
                     <Ionicons
                         name={(item.category_icon ?? 'pricetag') as keyof typeof Ionicons.glyphMap}
@@ -162,14 +163,14 @@ export default function TransactionsScreen() {
                     </Text>
                 </View>
                 {item.debt_id && <Ionicons name="link" size={16} color={colors.textTertiary} style={styles.linkIcon} />}
-                <TouchableOpacity
+                <Touchable
                     style={styles.deleteButton}
                     onPress={() => handleDelete(item)}
                     accessibilityLabel="Kaydı sil"
                 >
                     <Ionicons name="trash-outline" size={18} color={colors.error} />
-                </TouchableOpacity>
-            </TouchableOpacity>
+                </Touchable>
+            </Touchable>
         );
     };
 
@@ -209,9 +210,9 @@ export default function TransactionsScreen() {
             )}
 
             {/* FAB Add Button */}
-            <TouchableOpacity style={styles.fab} onPress={openNew} accessibilityLabel="Yeni kayıt ekle">
+            <Touchable style={styles.fab} onPress={openNew} accessibilityLabel="Yeni kayıt ekle">
                 <Ionicons name="add" size={30} color={colors.onPrimary} />
-            </TouchableOpacity>
+            </Touchable>
 
             <TransactionForm
                 visible={formVisible}

@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import { getDB } from '../../../core/database/db';
-import { CreateDebtDTO, Debt, DebtTotal, DebtType } from '../types';
+import { CreateDebtDTO, Debt, DebtPayment, DebtTotal, DebtType } from '../types';
 
 import { NotificationService } from '../../../core/services/NotificationService';
 import { roundAmount, toLocalDateString } from '../../../core/utils/format';
@@ -154,6 +154,34 @@ export const DebtsService = {
       WHERE is_settled = 0
       ORDER BY created_at DESC
       `
+        );
+    },
+
+    getDebt: async (id: string): Promise<Debt | null> => {
+        const db = getDB();
+        return db.getFirstAsync<Debt>(`SELECT * FROM ${TABLE_NAME} WHERE id = ?`, [id]);
+    },
+
+    /** Settled debts, most recently closed first (history list). */
+    getSettledDebts: async (): Promise<Debt[]> => {
+        const db = getDB();
+        return db.getAllAsync<Debt>(
+            `SELECT * FROM ${TABLE_NAME} WHERE is_settled = 1 ORDER BY settled_at DESC`
+        );
+    },
+
+    /** Payments/collections recorded against a debt (via addPayment), newest first. */
+    getPayments: async (debtId: string): Promise<DebtPayment[]> => {
+        const db = getDB();
+        return db.getAllAsync<DebtPayment>(
+            `
+      SELECT t.id, t.amount, t.date, a.name AS account_name
+      FROM transactions t
+      LEFT JOIN accounts a ON a.id = t.account_id
+      WHERE t.debt_id = ? AND t.deleted_at IS NULL
+      ORDER BY t.date DESC, t.created_at DESC
+      `,
+            [debtId]
         );
     },
 

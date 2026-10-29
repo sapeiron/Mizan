@@ -42,6 +42,10 @@ export interface Category {
     color: string | null;
 }
 
+export interface CategoryWithStatus extends Category {
+    is_archived: number; // 0 or 1
+}
+
 export interface CreateIncomeDTO {
     amount: number;
     currency_code: CurrencyCode;
@@ -232,6 +236,14 @@ export interface Rate {
 }
 
 export type DebtType = 'OWE' | 'RECEIVABLE';
+
+/** A payment/collection record linked to a debt (transactions.debt_id). */
+export interface DebtPayment {
+    id: string;
+    amount: number;
+    date: string; // YYYY-MM-DD
+    account_name: string | null;
+}
 
 export interface Debt {
     id: string;

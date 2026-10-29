@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { Touchable } from '../components/Touchable';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { AccountService } from '../features/accounts/services/AccountService';
@@ -105,7 +106,7 @@ export default function AssetsScreen() {
         }
 
         return (
-            <TouchableOpacity
+            <Touchable
                 key={account.id}
                 style={styles.accountCard}
                 onPress={() => navigation.navigate('AccountDetail', { accountId: account.id })}
@@ -136,7 +137,7 @@ export default function AssetsScreen() {
                         </Text>
                     )}
                 </View>
-            </TouchableOpacity>
+            </Touchable>
         );
     };
 
@@ -177,14 +178,14 @@ export default function AssetsScreen() {
                     <View style={styles.sectionHeader}>
                         <Text style={[styles.sectionTitle, styles.sectionTitleInline]}>Hesaplar</Text>
                         {accounts.length >= 2 && (
-                            <TouchableOpacity
+                            <Touchable
                                 style={styles.transferButton}
                                 onPress={() => setTransferVisible(true)}
                                 accessibilityLabel="Hesaplar arası transfer"
                             >
                                 <Ionicons name="swap-horizontal" size={16} color={colors.primary} />
                                 <Text style={styles.transferText}>Transfer</Text>
-                            </TouchableOpacity>
+                            </Touchable>
                         )}
                     </View>
                     {accounts.length === 0 ? (
@@ -203,9 +204,9 @@ export default function AssetsScreen() {
             )}
 
             {/* FAB Add Button */}
-            <TouchableOpacity style={styles.fab} onPress={openNew} accessibilityLabel="Yeni hesap ekle">
+            <Touchable style={styles.fab} onPress={openNew} accessibilityLabel="Yeni hesap ekle">
                 <Ionicons name="add" size={30} color={colors.onPrimary} />
-            </TouchableOpacity>
+            </Touchable>
 
             <AccountForm
                 visible={formVisible}

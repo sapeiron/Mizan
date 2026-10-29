@@ -2,6 +2,11 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-30 — Derleme öncesi kontrol (`expo-doctor`)
+
+- `assets/icon|adaptive-icon|splash.png` aslında JPEG'di -> aynı piksellerle gerçek PNG'ye çevrildi. `expo-font` doğrudan bağımlılık (vector-icons peer'i; config plugin app.json'a eklendi).
+- Bilerek bırakılan: SDK patch sürüm farkları (expo 54.0.33, expo-crypto/file-system/notifications) ve `react-native-svg` 15.15.2. Kullanıcının test ettiği sürümler bunlar; güncellemek native kodu değiştirir. Commit `c340556` (iş) + `820f957` (bu düzeltmeler).
+
 ## 2026-10-30 — Yayın öncesi tamamlama (kullanıcı: font hariç tüm öneriler + APK)
 
 - **Kategori yönetimi:** `screens/CategoriesScreen` (Ayarlar > Kategoriler; Gider/Gelir, aktif + "Arşivlenenler"), `CategoryForm` (ad, 12 renk, 32 Ionicons simge, canlı önizleme, arşivle/geri al). `CategoryService`: `getAllCategories`, `addCategory`, `updateCategory`, `setArchived`, `SYSTEM_CATEGORY_IDS` (borç kategorileri arşivlenemez); `getCategories(type, includeId)` düzenlenen kaydın arşivli kategorisini gösterir. Seçenekler `options.ts` (`CATEGORY_ICONS`, `CATEGORY_COLORS`: kullanıcı verisi, tema token'ı değil).

@@ -6,6 +6,7 @@ import { TransactionService } from '../features/transactions/services/Transactio
 import { IncomeService } from '../features/transactions/services/IncomeService';
 import { ExpenseService } from '../features/transactions/services/ExpenseService';
 import { DebtsService } from '../features/transactions/services/DebtsService';
+import { InstallmentService } from '../features/transactions/services/InstallmentService';
 import { Transaction, TransactionType } from '../features/transactions/types';
 import { TransactionForm } from '../features/transactions/components/TransactionForm';
 import { MonthSelector } from '../components/MonthSelector';
@@ -63,6 +64,15 @@ export default function TransactionsScreen() {
     };
 
     const openEdit = (item: Transaction) => {
+        if (item.installment_plan_id) {
+            AppAlert.alert(
+                `Taksit ${item.installment_no}/${item.installment_count ?? '?'}`,
+                'Bu kayıt bir taksitli alışverişin parçası. Planı Borçlar > Taksitler sekmesinden görebilir veya silebilirsiniz.',
+                undefined,
+                'info'
+            );
+            return;
+        }
         if (item.debt_id) {
             AppAlert.alert(
                 'Otomatik kayıt',
@@ -86,7 +96,9 @@ export default function TransactionsScreen() {
 
     const handleDelete = (item: Transaction) => {
         const isExpense = item.type === 'EXPENSE';
-        const message = item.debt_id
+        const message = item.installment_plan_id
+            ? `Bu taksit tek başına silinemez. "${item.note ?? 'Taksitli alışveriş'}" planının tüm ${item.installment_count ?? ''} taksiti silinecek.`
+            : item.debt_id
             ? `${formatTransactionAmount(item)} tutarındaki ${isExpense ? 'borç ödemesi' : 'tahsilat'} geri alınacak ve ${isExpense ? 'borç' : 'alacak'} tekrar açılacak.`
             : `${formatTransactionAmount(item)} tutarındaki ${isExpense ? 'gider' : 'gelir'} kaydını silmek istiyor musunuz?`;
 
@@ -100,7 +112,9 @@ export default function TransactionsScreen() {
                     style: 'destructive',
                     onPress: async () => {
                         try {
-                            if (item.debt_id) {
+                            if (item.installment_plan_id) {
+                                await InstallmentService.deletePlan(item.installment_plan_id);
+                            } else if (item.debt_id) {
                                 await DebtsService.revertPayment(item.id);
                             } else if (isExpense) {
                                 await ExpenseService.deleteExpense(item.id);
@@ -142,6 +156,7 @@ export default function TransactionsScreen() {
                     <Text style={styles.recordMeta} numberOfLines={1}>
                         {item.category_name ? `${item.category_name} · ` : ''}
                         {item.account_name ? `${item.account_name} · ` : ''}
+                        {item.installment_plan_id ? `Taksit ${item.installment_no}/${item.installment_count ?? '?'} · ` : ''}
                         {new Date(item.date).toLocaleDateString('tr-TR')}
                         {item.note ? ` · ${item.note}` : ''}
                     </Text>

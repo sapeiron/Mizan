@@ -94,6 +94,7 @@ export const clearAllData = async () => {
             DELETE FROM categories;
             DELETE FROM transfers;
             DELETE FROM investment_transactions;
+            DELETE FROM installment_plans;
             DELETE FROM accounts;
             -- We keep currencies mostly static, but could delete if we wanted a full hard reset.
             -- Deleting categories triggers needing a re-seed.

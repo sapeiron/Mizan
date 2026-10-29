@@ -180,6 +180,33 @@ const MIGRATIONS: Migration[] = [
             );
         `);
     },
+
+    // v6 — Credit card installment plans. Creating a plan pre-generates one
+    // dated expense transaction per installment (linked by
+    // installment_plan_id/installment_no), so monthly reports show the
+    // installment of that month while the card balance carries the full debt.
+    // accounts.due_notification_id holds the monthly "payment due" reminder.
+    async (db) => {
+        await db.execAsync(`
+            CREATE TABLE IF NOT EXISTS installment_plans (
+                id TEXT PRIMARY KEY NOT NULL,
+                account_id TEXT NOT NULL,
+                description TEXT NOT NULL,
+                category_id TEXT NOT NULL,
+                total_amount REAL NOT NULL CHECK (total_amount > 0),
+                installment_count INTEGER NOT NULL CHECK (installment_count BETWEEN 2 AND 36),
+                first_date TEXT NOT NULL,
+                created_at TEXT DEFAULT (datetime('now')),
+                deleted_at TEXT,
+                FOREIGN KEY (account_id) REFERENCES accounts (id),
+                FOREIGN KEY (category_id) REFERENCES categories (id)
+            );
+        `);
+        await addColumnIfMissing(db, 'transactions', 'installment_plan_id', 'TEXT');
+        await addColumnIfMissing(db, 'transactions', 'installment_no', 'INTEGER');
+        await db.execAsync('CREATE INDEX IF NOT EXISTS idx_transactions_plan ON transactions (installment_plan_id);');
+        await addColumnIfMissing(db, 'accounts', 'due_notification_id', 'TEXT');
+    },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

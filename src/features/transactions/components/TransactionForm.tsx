@@ -16,10 +16,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IncomeService } from '../services/IncomeService';
 import { ExpenseService } from '../services/ExpenseService';
 import { CategoryService } from '../services/CategoryService';
+import { InstallmentService } from '../services/InstallmentService';
+import { splitInstallments } from '../installmentCalc';
 import { Category, CurrencyCode, GoldType, Transaction, TransactionType } from '../types';
 import { CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS } from '../options';
 import { NotificationService } from '../../../core/services/NotificationService';
-import { amountToInput, parseAmount, parseLocalDate, toLocalDateString } from '../../../core/utils/format';
+import { amountToInput, formatMoney, parseAmount, parseLocalDate, toLocalDateString } from '../../../core/utils/format';
 import { pickDateTimeAndroid } from '../../../core/utils/pickDateTime';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { ThemeColors, readableTextOn } from '../../../core/theme/colors';
@@ -35,10 +37,19 @@ const TYPE_OPTIONS: SegmentOption<TransactionType>[] = [
     { label: 'Gelir', value: 'INCOME' },
 ];
 
+const PAYMENT_OPTIONS: SegmentOption<'SINGLE' | 'INSTALLMENT'>[] = [
+    { label: 'Tek çekim', value: 'SINGLE' },
+    { label: 'Taksitli', value: 'INSTALLMENT' },
+];
+
+const INSTALLMENT_COUNT_OPTIONS: SegmentOption<string>[] = ['2', '3', '4', '6', '9', '12'].map(n => ({ label: n, value: n }));
+
 interface Props {
     visible: boolean;
     /** Type preselected for a new record; ignored when editing. */
     initialType: TransactionType;
+    /** Open a new expense as a card installment purchase (first card preselected). */
+    presetInstallment?: boolean;
     /** Record being edited, or null for a new one. */
     editing: Transaction | null;
     onClose: () => void;
@@ -49,7 +60,7 @@ interface Props {
  * Full-screen add/edit form for income and expense records.
  * Due date and reminder exist only for expenses.
  */
-export function TransactionForm({ visible, initialType, editing, onClose, onSaved }: Props) {
+export function TransactionForm({ visible, initialType, presetInstallment = false, editing, onClose, onSaved }: Props) {
     const { colors } = useTheme();
     const insets = useSafeAreaInsets();
 
@@ -69,6 +80,9 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
     const [saving, setSaving] = useState(false);
     const [accounts, setAccounts] = useState<Account[]>([]);
     const [accountId, setAccountId] = useState<string | null>(null);
+    // Card installment purchase (new expenses on a credit card only)
+    const [installment, setInstallment] = useState(false);
+    const [installmentCount, setInstallmentCount] = useState('3');
 
     // Accounts to choose from; an archived account of the edited record stays selectable
     useEffect(() => {
@@ -81,9 +95,15 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
                 if (archived) active.push(archived);
             }
             setAccounts(active);
+            // Opened from the installments tab: start on the first card
+            const card = active.find(a => a.type === 'CREDIT_CARD');
+            if (!editing && presetInstallment && card) {
+                setAccountId(card.id);
+                setCurrency(card.currency_code);
+            }
         };
         load().catch(error => console.error('Failed to load accounts', error));
-    }, [visible, editing]);
+    }, [visible, editing, presetInstallment]);
 
     // Fill the form each time it opens
     useEffect(() => {
@@ -103,7 +123,9 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
             setAccountId(editing.account_id ?? null);
         } else {
             setAccountId(null);
-            setType(initialType);
+            setInstallment(presetInstallment);
+            setInstallmentCount('3');
+            setType(presetInstallment ? 'EXPENSE' : initialType);
             setAmount('');
             setCurrency('TRY');
             setGoldType('gram');
@@ -113,7 +135,7 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
             setDueDate(null);
             setReminderDate(null);
         }
-    }, [visible, editing, initialType]);
+    }, [visible, editing, initialType, presetInstallment]);
 
     useEffect(() => {
         if (!visible) return;
@@ -140,8 +162,9 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
         // Only update the date if user confirmed (not cancelled)
         if (event.type === 'set' && selectedDate) {
             if (field === 'TX') {
+                // A record cannot be in the future, but a first installment can
                 const today = new Date();
-                setTxDate(selectedDate > today ? today : selectedDate);
+                setTxDate(!useInstallment && selectedDate > today ? today : selectedDate);
             } else if (field === 'DUE') {
                 setDueDate(selectedDate);
             } else {
@@ -175,6 +198,31 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
         }
     };
 
+    const selectedAccount = accounts.find(a => a.id === accountId) ?? null;
+    // Installments: only for new expenses paid with a credit card
+    const canInstall = type === 'EXPENSE' && !editing && selectedAccount?.type === 'CREDIT_CARD';
+    const useInstallment = canInstall && installment;
+
+    const saveInstallmentPlan = async (total: number, category: string) => {
+        try {
+            setSaving(true);
+            const categoryName = categories.find(c => c.id === category)?.name ?? 'Taksitli alışveriş';
+            await InstallmentService.createPlan({
+                account_id: accountId!,
+                description: note.trim() || categoryName,
+                category_id: category,
+                total_amount: total,
+                installment_count: Number(installmentCount),
+                first_date: toLocalDateString(txDate),
+            });
+            onSaved();
+        } catch (error: any) {
+            AppAlert.alert('Kaydedilemedi', error?.message || 'Taksit planı oluşturulamadı.', undefined, 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
     const handleSave = async () => {
         const value = parseAmount(amount);
         if (value === null) {
@@ -184,6 +232,11 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
 
         if (!categoryId) {
             AppAlert.alert('Kategori seçilmedi', 'Lütfen bir kategori seçiniz.', undefined, 'warning');
+            return;
+        }
+
+        if (useInstallment) {
+            await saveInstallmentPlan(value, categoryId);
             return;
         }
 
@@ -241,7 +294,11 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
     const saveColor = isExpense ? colors.error : colors.primary;
     const title = editing
         ? (isExpense ? 'Gideri Düzenle' : 'Geliri Düzenle')
-        : (isExpense ? 'Yeni Gider' : 'Yeni Gelir');
+        : useInstallment ? 'Taksitli Alışveriş' : (isExpense ? 'Yeni Gider' : 'Yeni Gelir');
+    const parsedTotal = parseAmount(amount);
+    const perInstallment = useInstallment && parsedTotal !== null
+        ? splitInstallments(parsedTotal, Number(installmentCount))[0]
+        : null;
 
     return (
         <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -265,7 +322,7 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
                         />
                     )}
 
-                    <Text style={styles.label}>Tutar</Text>
+                    <Text style={styles.label}>{useInstallment ? 'Toplam Tutar' : 'Tutar'}</Text>
                     <TextInput
                         style={styles.input}
                         keyboardType="numeric"
@@ -288,6 +345,32 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
                                     if (account) setCurrency(account.currency_code);
                                 }}
                             />
+                        </>
+                    )}
+
+                    {canInstall && (
+                        <>
+                            <Text style={styles.label}>Ödeme Şekli</Text>
+                            <SegmentedControl
+                                options={PAYMENT_OPTIONS}
+                                value={installment ? 'INSTALLMENT' : 'SINGLE'}
+                                onChange={value => setInstallment(value === 'INSTALLMENT')}
+                            />
+                            {installment && (
+                                <>
+                                    <Text style={styles.label}>Taksit Sayısı</Text>
+                                    <SegmentedControl
+                                        options={INSTALLMENT_COUNT_OPTIONS}
+                                        value={installmentCount}
+                                        onChange={setInstallmentCount}
+                                    />
+                                    <Text style={styles.hint}>
+                                        {perInstallment !== null
+                                            ? `Aylık ${formatMoney(perInstallment, currency)} × ${installmentCount}. Kartın borcu tamamı kadar artar; her taksit kendi ayında gider olarak görünür.`
+                                            : 'Toplam tutarı girin; aylık taksit burada hesaplanır.'}
+                                    </Text>
+                                </>
+                            )}
                         </>
                     )}
 
@@ -315,7 +398,7 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
                     <Text style={styles.label}>Kategori</Text>
                     <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} />
 
-                    <Text style={styles.label}>İşlem Tarihi</Text>
+                    <Text style={styles.label}>{useInstallment ? 'İlk Taksit Tarihi' : 'İşlem Tarihi'}</Text>
                     <TouchableOpacity style={styles.dateButton} onPress={() => setShowTxDatePicker(true)}>
                         <Text style={styles.dateButtonText}>{txDate.toLocaleDateString('tr-TR')}</Text>
                     </TouchableOpacity>
@@ -323,13 +406,13 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
                         <DateTimePicker
                             value={txDate}
                             mode="date"
-                            maximumDate={new Date()}
+                            maximumDate={useInstallment ? undefined : new Date()}
                             display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                             onChange={(e, d) => handleDateChange(e, d, 'TX')}
                         />
                     )}
 
-                    {isExpense && (
+                    {isExpense && !useInstallment && (
                         <View style={styles.dateRow}>
                             <View style={styles.dateColumn}>
                                 <Text style={styles.label}>Vade Tarihi</Text>
@@ -413,7 +496,7 @@ export function TransactionForm({ visible, initialType, editing, onClose, onSave
                             <ActivityIndicator color={readableTextOn(saveColor)} />
                         ) : (
                             <Text style={[styles.saveButtonText, { color: readableTextOn(saveColor) }]}>
-                                {editing ? 'Güncelle' : 'Kaydet'}
+                                {editing ? 'Güncelle' : useInstallment ? `${installmentCount} Taksit Oluştur` : 'Kaydet'}
                             </Text>
                         )}
                     </TouchableOpacity>
@@ -472,6 +555,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         fontSize: 14,
         color: colors.textTertiary,
         paddingVertical: 4,
+    },
+    hint: {
+        fontSize: 12,
+        color: colors.textTertiary,
+        marginTop: 6,
+        lineHeight: 17,
     },
     noteInput: {
         height: 80,

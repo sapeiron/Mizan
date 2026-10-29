@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { getDB } from '../../../core/database/db';
 import { roundAmount } from '../../../core/utils/format';
+import { NotificationService } from '../../../core/services/NotificationService';
 import { Account, CreateAccountDTO } from '../../transactions/types';
 
 const TABLE_NAME = 'accounts';
@@ -22,6 +23,44 @@ const withRoundedBalance = (account: Account): Account => ({
     ...account,
     balance: roundAmount(account.balance, account.currency_code),
 });
+
+/**
+ * Keeps a credit card's monthly "payment due" reminder in line with the
+ * account: cancels the old one, schedules a new one the day before due_day
+ * (on the day itself when due_day is 1) at 10:00, or none for other
+ * account types, cards without a due day and archived accounts.
+ */
+const syncDueReminder = async (id: string): Promise<void> => {
+    const db = getDB();
+    const acc = await db.getFirstAsync<{
+        name: string; type: string; due_day: number | null; is_archived: number; due_notification_id: string | null;
+    }>(`SELECT name, type, due_day, is_archived, due_notification_id FROM ${TABLE_NAME} WHERE id = ?`, [id]);
+    if (!acc) return;
+
+    if (acc.due_notification_id) {
+        await NotificationService.cancelNotification(acc.due_notification_id);
+    }
+
+    let notificationId: string | null = null;
+    if (acc.type === 'CREDIT_CARD' && acc.due_day && !acc.is_archived) {
+        const dayBefore = acc.due_day > 1;
+        try {
+            notificationId = await NotificationService.scheduleMonthly(
+                'Kart ödemesi yaklaşıyor',
+                dayBefore
+                    ? `${acc.name} kartının son ödeme günü yarın (ayın ${acc.due_day}'i).`
+                    : `${acc.name} kartının son ödeme günü bugün.`,
+                dayBefore ? acc.due_day - 1 : 1,
+                10,
+                0,
+                { screen: 'Assets' }
+            );
+        } catch (error) {
+            console.warn('Failed to schedule card due reminder', error);
+        }
+    }
+    await db.runAsync(`UPDATE ${TABLE_NAME} SET due_notification_id = ? WHERE id = ?`, [notificationId, id]);
+};
 
 export const AccountService = {
     /**
@@ -66,6 +105,7 @@ export const AccountService = {
                 isCard ? data.due_day ?? null : null,
             ]
         );
+        await syncDueReminder(id);
         return id;
     },
 
@@ -108,6 +148,7 @@ export const AccountService = {
                 id,
             ]
         );
+        await syncDueReminder(id);
     },
 
     /**
@@ -120,5 +161,18 @@ export const AccountService = {
             `UPDATE ${TABLE_NAME} SET is_archived = 1, updated_at = datetime('now') WHERE id = ?`,
             [id]
         );
+        await syncDueReminder(id);
+    },
+
+    /** Re-creates every card's due reminder (after a backup import). */
+    rescheduleDueReminders: async (): Promise<void> => {
+        const db = getDB();
+        await db.runAsync(`UPDATE ${TABLE_NAME} SET due_notification_id = NULL`);
+        const cards = await db.getAllAsync<{ id: string }>(
+            `SELECT id FROM ${TABLE_NAME} WHERE type = 'CREDIT_CARD' AND due_day IS NOT NULL AND is_archived = 0`
+        );
+        for (const card of cards) {
+            await syncDueReminder(card.id);
+        }
     },
 };

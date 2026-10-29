@@ -2,6 +2,12 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-29 — Faz 6: Kredi kartı taksitleri ve son ödeme hatırlatması
+
+- **Ne:** Migration **v6**; `installmentCalc.ts` (saf), `InstallmentService`, `InstallmentsPanel`; `TransactionForm` taksit modu (+ `presetInstallment`); `DebtsScreen` üçüncü sekme "Taksitler" + FAB taksitli alışveriş; `TransactionsScreen` "Taksit i/N" etiketi, plan silme; `TransactionService` plan join; yedek/silme `installment_plans` ve yeni sütunları kapsıyor. 6b: `NotificationService.scheduleMonthly`, `AccountService.syncDueReminder` (ekle/güncelle/arşivle) + `rescheduleDueReminders` (içe aktarma). `AccountPicker` seçili çipi görünür alana kaydırıyor (önseçili kart ekran dışında kalıyordu).
+- **Doğrulama:** `tsc` temiz. Node: tarih kırpma (31 Oca -> 28/29 Şub), bölme (1000/3, 12999,99/12 kuruşu kuruşuna), v6 migration, plan özeti (2/3 ödendi, kalan 333,34, sonraki 15.11), kart bakiyesi −1000, taksit sayısı 1 reddi. Cihaz (adb ile, test verisi): TestKart oluşturuldu; Taksitler > + -> 12.000 ₺ / 12 taksit / Market -> panel "1/12, bu ay 1.000, kalan 11.000, sonraki 28.11.2026"; Varlıklar kart borcu 12.000; İşlemler "Taksit 1/12". Son ödeme günü 25 -> `dumpsys alarm`: `origWhen=2026-11-24 10:00`, `exactAllowReason=policy_permission`.
+- **Not:** Bir ara yayınlanmış v5 migration'ına yorum satırı eklendi ve hemen geri alındı (dosya diff'i temiz). Birkaç düzenlemede yine "önce tanım" sırası çiğnendi.
+
 ## 2026-10-28 — Zümrüt tema (kullanıcı isteği) + Ayarlar düzeni
 
 - **Neden:** Kullanıcı: göze hoş gelen, kullanmaya teşvik eden bir tema; Kuveyt Türk yeşili hissi (logo da yeşil). Banka rengi birebir alınmadı.

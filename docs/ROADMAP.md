@@ -69,10 +69,13 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 ## Ara adım — Zümrüt tema (2026-10-28, kullanıcı isteği): açık tema onaylandı; koyu tema "boğuk" bulundu -> Faz 6 sonrası yeniden tasarlanacak (gradyan serbest, yeşil+beyaz hissi)
 - [x] Açık/koyu yeşil palet (bkz. DESIGN_SYSTEM), `readableTextOn`, splash `#047857` (rebuild'de görünür), Ayarlar kaydırılabilir
 
-## Faz 6 — Kredi kartı taksitleri (kapsam kesinleşti, bkz. Karar K4)
-- [ ] `installment_plans` (kart hesabı, açıklama, toplam tutar, taksit sayısı, ilk taksit ayı) + `installments` satırları (ay, tutar, ödendi)
-- [ ] Kart başına aylık ekstre yükü, kalan taksitler, yaklaşan son ödeme hatırlatması (FEAT-03)
-- [ ] Borç ödeme geçmişi ve ödemenin işleme dönüşmesi (FEAT-06)
+## Faz 6 — Kredi kartı taksitleri ✅ (2026-10-29, cihazda doğrulandı) (K4, K8)
+- [x] Migration v6: `installment_plans` + `transactions.installment_plan_id/installment_no` + `accounts.due_notification_id`. Ayrı `installments` tablosu yerine her taksit kendi ayına tarihli gider işlemi (K8)
+- [x] Gider formunda kredi kartı seçilince "Tek çekim / Taksitli" + taksit sayısı (2,3,4,6,9,12), aylık tutar önizlemesi; ilk taksit tarihi ileri olabilir
+- [x] Borçlar > **Taksitler** sekmesi: bu ayın taksit yükü, devam eden planlar, ilerleme (ödendi/toplam), sonraki taksit, kalan; plana dokun = sil; + taksitli alışveriş (kart önseçili)
+- [x] İşlemler'de "Taksit i/N" etiketi; taksit tekil düzenlenmez, silmek planı siler
+- [x] Kart son ödeme günü aylık hatırlatması (bir gün önce 10:00, MONTHLY trigger); ekle/düzenle/arşivle ve içe aktarmada senkron (FEAT-03)
+- [ ] Borç ödeme geçmişi listesi (FEAT-06 kalanı) — ileri iş
 
 ## Ara adım — Dashboard yenileme ✅ (2026-10-27, kullanıcı isteği)
 - [x] Bar grafik yerine: ay neti kahraman kartı + gelir/gider + "gelirin %X'i harcandı" çubuğu, kategori bazlı harcama dağılımı (ilk 5 + Diğer), borç durumu kutuları, döviz/altın aylık netleri. Faz 7 bunun üzerine kurulacak.
@@ -95,6 +98,7 @@ Bottom tab en fazla 5 sekme. Yeni bölümlerle önerilen yapı (Faz 2–4 arası
 
 - **K5 (2026-10-27)** Navigasyon: `Özet · İşlemler · Varlıklar · Borçlar · Ayarlar`. Gelir ve Gider tek "İşlemler" sekmesinde (üstte Gelir/Gider seçici, birleşik liste, + ile ekle). "Varlıklar" = hesaplar + yatırımlar.
 - **K6 (2026-10-27)** Para `REAL` kalır; hesaplamalardan sonra yuvarlama (para 2 hane, gram altın 3 hane) (TD-03).
+- **K8 (2026-10-28)** Taksit modeli: plan oluşturulurken N adet tarihli gider işlemi üretilir (tutar ToplamN'e bölünür, kuruş farkı son taksitte; tarih = ilk taksit + i ay, ay sonuna kırpılır). Böylece aylık rapor o ayın taksitini, kart bakiyesi borcun tamamını (limit blokesi) gösterir. "Ödenmiş" = tarihi bugün veya öncesi.
 - **K7 (2026-10-28, varsayılan, kullanıcı değiştirebilir)** Portföy **alış** fiyatıyla değerlenir (bugün bozdursan alacağın); alım formu **satış**, satım formu **alış** fiyatını önerir (düzenlenebilir). Maliyet: ortalama maliyet yöntemi. Yatırım işlemi yalnızca TL hesabına bağlanabilir.
 
 ## Açık kararlar (kullanıcıya sorulacak)

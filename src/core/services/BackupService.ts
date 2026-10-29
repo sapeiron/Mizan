@@ -5,6 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { getDB, clearAllData } from '../database/db';
 import { toLocalDateString } from '../utils/format';
 import { NotificationService } from './NotificationService';
+import { AccountService } from '../../features/accounts/services/AccountService';
 
 /**
  * Schedules fresh notifications for imported records whose reminder is still
@@ -67,13 +68,14 @@ export const BackupService = {
             const db = getDB();
 
             // 1. Fetch all data concurrently
-            const [transactions, categories, debts, accounts, transfers, investments] = await Promise.all([
+            const [transactions, categories, debts, accounts, transfers, investments, installmentPlans] = await Promise.all([
                 db.getAllAsync('SELECT * FROM transactions'),
                 db.getAllAsync('SELECT * FROM categories'),
                 db.getAllAsync('SELECT * FROM debts'),
                 db.getAllAsync('SELECT * FROM accounts'),
                 db.getAllAsync('SELECT * FROM transfers'),
-                db.getAllAsync('SELECT * FROM investment_transactions')
+                db.getAllAsync('SELECT * FROM investment_transactions'),
+                db.getAllAsync('SELECT * FROM installment_plans')
             ]);
 
             // 2. Prepare JSON structure
@@ -90,7 +92,8 @@ export const BackupService = {
                     debts,
                     accounts,
                     transfers,
-                    investments
+                    investments,
+                    installmentPlans
                 }
             };
 
@@ -156,6 +159,7 @@ export const BackupService = {
             const accounts: any[] = Array.isArray(backupData.data.accounts) ? backupData.data.accounts : [];
             const transfers: any[] = Array.isArray(backupData.data.transfers) ? backupData.data.transfers : [];
             const investments: any[] = Array.isArray(backupData.data.investments) ? backupData.data.investments : [];
+            const installmentPlans: any[] = Array.isArray(backupData.data.installmentPlans) ? backupData.data.installmentPlans : [];
 
             // 4. Import to DB
             // We use clearAllData which deletes everything and reseeds defaults.
@@ -175,6 +179,7 @@ export const BackupService = {
                     DELETE FROM categories;
                     DELETE FROM transfers;
                     DELETE FROM investment_transactions;
+                    DELETE FROM installment_plans;
                     DELETE FROM accounts;
                 `);
 
@@ -210,11 +215,19 @@ export const BackupService = {
                     );
                 }
 
+                // Insert Installment plans (after accounts and categories, which they reference)
+                for (const p of installmentPlans) {
+                    await db.runAsync(
+                        `INSERT INTO installment_plans (id, account_id, description, category_id, total_amount, installment_count, first_date, created_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [p.id, p.account_id, p.description, p.category_id, p.total_amount, p.installment_count, p.first_date, p.created_at, p.deleted_at ?? null]
+                    );
+                }
+
                 // Insert Transactions
                 for (const t of backupData.data.transactions) {
                     await db.runAsync(
-                        `INSERT INTO transactions (id, amount, currency_code, gold_type, category_id, note, date, type, due_date, reminder_date, notification_id, debt_id, account_id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [t.id, t.amount, t.currency_code, t.gold_type, t.category_id, t.note, t.date, t.type, t.due_date ?? null, t.reminder_date ?? null, t.notification_id ?? null, t.debt_id ?? null, t.account_id ?? null, t.created_at, t.updated_at, t.deleted_at]
+                        `INSERT INTO transactions (id, amount, currency_code, gold_type, category_id, note, date, type, due_date, reminder_date, notification_id, debt_id, account_id, installment_plan_id, installment_no, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [t.id, t.amount, t.currency_code, t.gold_type, t.category_id, t.note, t.date, t.type, t.due_date ?? null, t.reminder_date ?? null, t.notification_id ?? null, t.debt_id ?? null, t.account_id ?? null, t.installment_plan_id ?? null, t.installment_no ?? null, t.created_at, t.updated_at, t.deleted_at]
                     );
                 }
 
@@ -237,6 +250,7 @@ export const BackupService = {
             // notification ids are not valid on this device.
             await NotificationService.cancelAll();
             await rescheduleReminders();
+            await AccountService.rescheduleDueReminders();
             return true;
 
         } catch (error) {

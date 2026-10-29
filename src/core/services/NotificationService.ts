@@ -79,6 +79,24 @@ export const NotificationService = {
     },
 
     /**
+     * Schedules a notification repeating every month on `day` (1-31) at
+     * hour:minute. Months shorter than `day` may be skipped by the OS.
+     */
+    scheduleMonthly: async (
+        title: string,
+        body: string,
+        day: number,
+        hour: number,
+        minute: number,
+        data: Record<string, any> = {}
+    ): Promise<string> => {
+        return Notifications.scheduleNotificationAsync({
+            content: { title, body, data, sound: true },
+            trigger: { type: Notifications.SchedulableTriggerInputTypes.MONTHLY, day, hour, minute },
+        });
+    },
+
+    /**
      * Cancels a scheduled notification by ID.
      */
     cancelNotification: async (notificationId: string) => {

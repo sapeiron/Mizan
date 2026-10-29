@@ -17,6 +17,8 @@ import { Debt, CurrencyCode, GoldType, DebtType } from '../features/transactions
 import { NotificationService } from '../core/services/NotificationService';
 import { Ionicons } from '@expo/vector-icons';
 import { AccountPicker } from '../components/AccountPicker';
+import { InstallmentsPanel } from '../features/transactions/components/InstallmentsPanel';
+import { TransactionForm } from '../features/transactions/components/TransactionForm';
 import { AccountService } from '../features/accounts/services/AccountService';
 import { Account } from '../features/transactions/types';
 import { amountToInput, parseAmount } from '../core/utils/format';
@@ -43,7 +45,12 @@ const GOLD_LABELS: Record<string, string> = {
 
 export default function DebtsScreen() {
     const { colors } = useTheme();
-    const [activeTab, setActiveTab] = useState<DebtType>('OWE'); // OWE (Borçlarım) or RECEIVABLE (Alacaklarım)
+    // OWE (Borçlarım), RECEIVABLE (Alacaklarım) or INSTALLMENTS (card installment plans)
+    const [activeTab, setActiveTab] = useState<DebtType | 'INSTALLMENTS'>('OWE');
+    // Debt type that new debts get (the installments tab never adds debts)
+    const debtTab: DebtType = activeTab === 'INSTALLMENTS' ? 'OWE' : activeTab;
+    const [installmentFormVisible, setInstallmentFormVisible] = useState(false);
+    const [installmentReloadKey, setInstallmentReloadKey] = useState(0);
     const [debts, setDebts] = useState<Debt[]>([]);
     const [loading, setLoading] = useState(false);
     const [modalVisible, setModalVisible] = useState(false);
@@ -131,7 +138,7 @@ export default function DebtsScreen() {
                 'Ödeme Hatırlatması',
                 `${name} için ödeme zamanı yaklaşıyor.`,
                 reminderDate,
-                { screen: 'Debts', type: editingDebt?.type ?? activeTab }
+                { screen: 'Debts', type: editingDebt?.type ?? debtTab }
             );
         } catch (e) {
             console.warn('Failed to schedule', e);
@@ -166,7 +173,7 @@ export default function DebtsScreen() {
                 amount: value,
                 currency_code: currency,
                 gold_type: currency === 'GOLD' ? goldType : null,
-                type: editingDebt?.type ?? activeTab, // New debts follow the current tab
+                type: editingDebt?.type ?? debtTab, // New debts follow the current tab
                 note: note || undefined,
                 due_date: dueDate?.toISOString(),
                 reminder_date: reminderDate?.toISOString(),
@@ -376,10 +383,19 @@ export default function DebtsScreen() {
                 >
                     <Text style={[styles.tabText, activeTab === 'RECEIVABLE' && styles.activeTabText]}>Alacaklarım</Text>
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={[styles.tab, activeTab === 'INSTALLMENTS' && { borderBottomColor: colors.primary }]}
+                    onPress={() => setActiveTab('INSTALLMENTS')}
+                >
+                    <Text style={[styles.tabText, activeTab === 'INSTALLMENTS' && styles.activeTabText]}>Taksitler</Text>
+                </TouchableOpacity>
             </View>
 
             {/* List */}
-            {loading ? (
+            {activeTab === 'INSTALLMENTS' ? (
+                <InstallmentsPanel reloadKey={installmentReloadKey} />
+            ) : loading ? (
                 <View style={styles.center}>
                     <ActivityIndicator size="large" color={colors.primary} />
                 </View>
@@ -400,9 +416,26 @@ export default function DebtsScreen() {
             )}
 
             {/* FAB Add Button */}
-            <TouchableOpacity style={styles.fab} onPress={openAddModal}>
+            <TouchableOpacity
+                style={styles.fab}
+                onPress={activeTab === 'INSTALLMENTS' ? () => setInstallmentFormVisible(true) : openAddModal}
+                accessibilityLabel={activeTab === 'INSTALLMENTS' ? 'Taksitli alışveriş ekle' : 'Kayıt ekle'}
+            >
                 <Text style={styles.fabText}>+</Text>
             </TouchableOpacity>
+
+            {/* Card installment purchase (same form as İşlemler, preset to installments) */}
+            <TransactionForm
+                visible={installmentFormVisible}
+                initialType="EXPENSE"
+                presetInstallment
+                editing={null}
+                onClose={() => setInstallmentFormVisible(false)}
+                onSaved={() => {
+                    setInstallmentFormVisible(false);
+                    setInstallmentReloadKey(k => k + 1);
+                }}
+            />
 
             {/* Add / Edit Modal */}
             <Modal

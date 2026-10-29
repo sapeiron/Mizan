@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ScrollView, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../core/theme/ThemeContext';
@@ -21,11 +21,28 @@ interface Props {
 /** Horizontally scrolling chips for choosing an account. */
 export function AccountPicker({ accounts, value, onChange, noneLabel }: Props) {
     const { colors } = useTheme();
+    const scrollRef = useRef<ScrollView>(null);
+    // x offset of each chip, so a selection made in code is scrolled into view
+    const chipX = useRef<Record<string, number>>({});
+
+    const scrollToChip = (key: string) => {
+        const x = chipX.current[key];
+        if (x !== undefined) scrollRef.current?.scrollTo({ x: Math.max(0, x - 16), animated: true });
+    };
+
+    useEffect(() => {
+        if (value) scrollToChip(value);
+    }, [value]);
 
     const chip = (key: string, label: string, selected: boolean, onPress: () => void, icon?: keyof typeof Ionicons.glyphMap) => (
         <Pressable
             key={key}
             onPress={onPress}
+            onLayout={event => {
+                chipX.current[key] = event.nativeEvent.layout.x;
+                // Preselected before layout (e.g. installment form): scroll once measured
+                if (key === value) scrollToChip(key);
+            }}
             android_ripple={{ color: colors.border }}
             accessibilityRole="radio"
             accessibilityState={{ selected }}
@@ -46,7 +63,7 @@ export function AccountPicker({ accounts, value, onChange, noneLabel }: Props) {
     );
 
     return (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+        <ScrollView ref={scrollRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
             {noneLabel !== undefined && chip('__none', noneLabel, value === null, () => onChange(null))}
             {accounts.map(account =>
                 chip(

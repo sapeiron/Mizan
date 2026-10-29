@@ -7,6 +7,7 @@ import { ExpenseService } from '../features/transactions/services/ExpenseService
 import { DebtsService } from '../features/transactions/services/DebtsService';
 import { CategoryTotal, DebtTotal, ExpenseSummary, IncomeSummary } from '../features/transactions/types';
 import { MonthSelector } from '../components/MonthSelector';
+import { HeroCard } from '../components/HeroCard';
 import { formatMoney } from '../core/utils/format';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
@@ -140,7 +141,7 @@ export const DashboardScreen = () => {
                 <ScrollView contentContainerStyle={styles.scrollContent}>
 
                     {/* Monthly summary (TRY) */}
-                    <View style={styles.heroCard}>
+                    <HeroCard>
                         <Text style={styles.heroLabel}>Bu ayın neti</Text>
                         <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
                             {net > 0 ? '+' : ''}{formatMoney(net, 'TRY')}
@@ -170,13 +171,13 @@ export const DashboardScreen = () => {
 
                         {spentRatio !== null && (
                             <View style={styles.ratioBlock}>
-                                <View style={styles.track}>
+                                <View style={[styles.track, styles.heroTrack]}>
                                     <View
                                         style={[
                                             styles.fill,
                                             {
                                                 width: `${Math.min(spentRatio, 1) * 100}%`,
-                                                backgroundColor: spentRatio > 1 ? colors.expense : colors.primary,
+                                                backgroundColor: spentRatio > 1 ? colors.expense : colors.heroFill,
                                             },
                                         ]}
                                     />
@@ -188,7 +189,7 @@ export const DashboardScreen = () => {
                                 </Text>
                             </View>
                         )}
-                    </View>
+                    </HeroCard>
 
                     {/* Spending by category (TRY) */}
                     <View style={styles.section}>
@@ -299,29 +300,22 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         paddingBottom: 40,
     },
 
-    // Hero
-    heroCard: {
-        backgroundColor: colors.surface,
-        borderRadius: 20,
-        padding: 20,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
+    // Hero (inside HeroCard: hero* tokens only)
     heroLabel: {
         fontSize: 14,
-        color: colors.textSecondary,
+        color: colors.heroTextSecondary,
         fontWeight: '500',
     },
     heroAmount: {
         fontSize: 34,
         fontWeight: '800',
-        color: colors.text,
+        color: colors.heroText,
         marginTop: 4,
         fontVariant: ['tabular-nums'],
     },
     heroHint: {
         fontSize: 13,
-        color: colors.textTertiary,
+        color: colors.heroTextSecondary,
         marginTop: 4,
     },
     flowRow: {
@@ -333,7 +327,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.surfaceMuted,
+        backgroundColor: colors.heroMuted,
         borderRadius: 14,
         padding: 12,
     },
@@ -350,12 +344,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     },
     flowLabel: {
         fontSize: 12,
-        color: colors.textSecondary,
+        color: colors.heroTextSecondary,
     },
     flowAmount: {
         fontSize: 15,
         fontWeight: '700',
-        color: colors.text,
+        color: colors.heroText,
         marginTop: 2,
         fontVariant: ['tabular-nums'],
     },
@@ -372,9 +366,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         height: '100%',
         borderRadius: 4,
     },
+    heroTrack: {
+        backgroundColor: colors.heroTrack,
+    },
     ratioText: {
         fontSize: 12,
-        color: colors.textSecondary,
+        color: colors.heroTextSecondary,
         marginTop: 6,
     },
 

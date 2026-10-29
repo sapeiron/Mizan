@@ -53,6 +53,7 @@ src/
     SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)
     AppDialog.tsx             AppDialogHost + AppAlert.alert (Alert.alert yerine, temalı)
     CategoryPicker.tsx        Kategori ikon ızgarası (4'lü)
+    HeroCard.tsx              Ekran üstü özet kartı: koyuda zümrüt gradyan (react-native-linear-gradient), açıkta beyaz; içerik hero* token'ları
     AccountPicker.tsx         Yatay kaydırmalı hesap çipleri (+ isteğe bağlı "Hesapsız"); işlem formu, borç ödemesi
     MonthSelector.tsx         Önceki/sonraki ay (gelecek kapalı, hep ayın 1'i); Dashboard, Gelir, Gider
   features/accounts/

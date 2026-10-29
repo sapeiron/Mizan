@@ -41,23 +41,35 @@ export const lightColors = {
     chartBackground: '#FFFFFF',
     chartGrid: '#D5E3DB',
     chartLabel: '#3D584B',
+
+    // Hero (summary) cards: plain white in light theme (gradient of one color)
+    heroGradient: ['#FFFFFF', '#FFFFFF'] as string[],
+    heroText: '#0A1F16',
+    heroTextSecondary: '#3D584B',
+    heroMuted: '#EEF5F1', // boxes inside the hero card
+    heroBorder: '#D5E3DB',
+    heroTrack: '#EEF5F1',
+    heroFill: '#047857',
 };
 
+// Dark (2026-10-29 rev.): near-neutral charcoal with a hint of green and
+// clearly stepped layers (the first all-green-black version read as murky);
+// colour comes from emerald accents and the gradient hero cards.
 export const darkColors: ThemeColors = {
-    // Backgrounds (green-black)
-    background: '#06120D',
-    surface: '#0E1D16',
-    card: '#0E1D16',
-    surfaceMuted: '#15281F',
+    // Backgrounds
+    background: '#0C1210',
+    surface: '#151C19',
+    card: '#151C19',
+    surfaceMuted: '#1E2723',
 
-    // Text
-    text: '#E9F4EE',
-    textSecondary: '#9CB4A8',
-    textTertiary: '#7F988C',
+    // Text (near-white with a mint tint)
+    text: '#F1F7F4',
+    textSecondary: '#A3B5AD',
+    textTertiary: '#879A92',
 
     // Borders & Dividers
-    border: '#22392D',
-    divider: '#15281F',
+    border: '#2B3631',
+    divider: '#1E2723',
 
     // Finance Colors (lighter for contrast on dark backgrounds)
     income: '#4ADE80',
@@ -80,9 +92,19 @@ export const darkColors: ThemeColors = {
     overlay: 'rgba(0, 0, 0, 0.65)',
 
     // Chart Colors
-    chartBackground: '#0E1D16',
-    chartGrid: '#22392D',
-    chartLabel: '#9CB4A8',
+    chartBackground: '#151C19',
+    chartGrid: '#2B3631',
+    chartLabel: '#A3B5AD',
+
+    // Hero (summary) cards: deep emerald gradient with white text
+    // (all text ≥4.5:1 at every stop, checked with the contrast script)
+    heroGradient: ['#033B2E', '#05513D', '#066A4D'],
+    heroText: '#FFFFFF',
+    heroTextSecondary: 'rgba(236, 253, 245, 0.9)',
+    heroMuted: 'rgba(255, 255, 255, 0.08)',
+    heroBorder: 'rgba(255, 255, 255, 0.10)',
+    heroTrack: 'rgba(255, 255, 255, 0.18)',
+    heroFill: '#A7F3D0',
 };
 
 export type ThemeColors = typeof lightColors;

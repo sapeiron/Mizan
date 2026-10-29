@@ -66,8 +66,9 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [x] Yatırım detay ekranı (`InvestmentDetail` stack): elde kalan, değer, maliyet, ortalama, K/Z, gerçekleşen K/Z, Al/Sat, işlem geçmişi (dokun = sil)
 - [x] Hesap detayında yatırım hareketleri (dokun = yatırım detayı); tamamı satılmış pozisyonlar Varlıklar'da listeleniyor
 
-## Ara adım — Zümrüt tema (2026-10-28, kullanıcı isteği): açık tema onaylandı; koyu tema "boğuk" bulundu -> Faz 6 sonrası yeniden tasarlanacak (gradyan serbest, yeşil+beyaz hissi)
+## Ara adım — Zümrüt tema (2026-10-28, kullanıcı isteği): açık tema onaylandı
 - [x] Açık/koyu yeşil palet (bkz. DESIGN_SYSTEM), `readableTextOn`, splash `#047857` (rebuild'de görünür), Ayarlar kaydırılabilir
+- [x] Koyu tema rev. 2 (2026-10-29): nötr antrasit katmanlar + zümrüt gradyanlı `HeroCard` (3 ekran). Kullanıcı onayı bekliyor
 
 ## Faz 6 — Kredi kartı taksitleri ✅ (2026-10-29, cihazda doğrulandı) (K4, K8)
 - [x] Migration v6: `installment_plans` + `transactions.installment_plan_id/installment_no` + `accounts.due_notification_id`. Ayrı `installments` tablosu yerine her taksit kendi ayına tarihli gider işlemi (K8)

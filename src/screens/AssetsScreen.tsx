@@ -6,6 +6,7 @@ import { AccountService } from '../features/accounts/services/AccountService';
 import { AccountForm } from '../features/accounts/components/AccountForm';
 import { TransferForm } from '../features/accounts/components/TransferForm';
 import { InvestmentsSection } from '../features/accounts/components/InvestmentsSection';
+import { HeroCard } from '../components/HeroCard';
 import { Account, AccountType } from '../features/transactions/types';
 import { formatMoney, roundAmount } from '../core/utils/format';
 import { useTheme } from '../core/theme/ThemeContext';
@@ -149,7 +150,7 @@ export default function AssetsScreen() {
                 <ScrollView contentContainerStyle={styles.content}>
                     {/* Totals per currency */}
                     {totals.length > 0 && (
-                        <View style={styles.summaryCard}>
+                        <HeroCard style={styles.summaryCard}>
                             {totals.map((t, index) => (
                                 <View key={t.currency} style={index > 0 && styles.summarySpaced}>
                                     <Text style={styles.summaryLabel}>
@@ -169,7 +170,7 @@ export default function AssetsScreen() {
                                     )}
                                 </View>
                             ))}
-                        </View>
+                        </HeroCard>
                     )}
 
                     {/* Accounts */}
@@ -233,19 +234,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     content: { padding: 16, paddingBottom: 96 },
 
-    summaryCard: {
-        backgroundColor: colors.surface,
-        borderRadius: 20,
-        padding: 20,
-        borderWidth: 1,
-        borderColor: colors.border,
-        marginBottom: 8,
-    },
-    summarySpaced: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.border },
-    summaryLabel: { fontSize: 14, color: colors.textSecondary, fontWeight: '500' },
-    summaryAmount: { fontSize: 32, fontWeight: '800', color: colors.text, marginTop: 4, fontVariant: ['tabular-nums'] },
-    summaryAmountSmall: { fontSize: 20, fontWeight: '700', color: colors.text, marginTop: 2, fontVariant: ['tabular-nums'] },
-    summaryDetail: { fontSize: 12, color: colors.textTertiary, marginTop: 4 },
+    // Inside HeroCard: hero* tokens only
+    summaryCard: { marginBottom: 8 },
+    summarySpaced: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.heroBorder },
+    summaryLabel: { fontSize: 14, color: colors.heroTextSecondary, fontWeight: '500' },
+    summaryAmount: { fontSize: 32, fontWeight: '800', color: colors.heroText, marginTop: 4, fontVariant: ['tabular-nums'] },
+    summaryAmountSmall: { fontSize: 20, fontWeight: '700', color: colors.heroText, marginTop: 2, fontVariant: ['tabular-nums'] },
+    summaryDetail: { fontSize: 12, color: colors.heroTextSecondary, marginTop: 4 },
 
     sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text, marginTop: 20, marginBottom: 10, marginLeft: 4 },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20, marginBottom: 10 },

@@ -2,6 +2,13 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-29 — Koyu tema rev. 2: antrasit katmanlar + gradyanlı hero kartlar
+
+- **Neden:** Kullanıcı: açık tema güzel, koyu tema "çok boğuk"; gradyan serbest, yeşil-beyaz hissi.
+- **Teşhis:** Eski koyu tema zemin/kart/kenarlık hepsi doygun yeşil-siyah; katman parlaklık farkı çok küçüktü.
+- **Ne:** `colors.ts` koyu palet (`#0C1210 / #151C19 / #1E2723`, yazı `#F1F7F4`); her iki temaya `hero*` token'ları (açıkta mevcut beyaz kart değerleri -> açık tema görsel olarak değişmedi). Yeni `components/HeroCard.tsx` (LinearGradient). Genel Bakış ana kartı, Varlıklar özet kartı, Taksitler özet kartı HeroCard'a geçti; ilerleme çubuğu `heroTrack/heroFill`.
+- **Doğrulama:** Kontrast script'i: koyu tabanda tüm metin token'ları ≥4.5; gradyanın 3 noktasında beyaz 6,6–12,6, ikincil 5,4–10, iç kutuda ikincil ≥4,6 (ilk denemede `#047857` ucu 4,05'ti -> gradyan koyulaştırıldı, ikincil opaklık %90). `tsc` temiz. Cihaz: açık Genel Bakış (değişmemiş), koyu Genel Bakış ve Varlıklar ekran görüntüleri; tema kullanıcının seçimine (Açık) geri alındı.
+
 ## 2026-10-29 — Faz 6: Kredi kartı taksitleri ve son ödeme hatırlatması
 
 - **Ne:** Migration **v6**; `installmentCalc.ts` (saf), `InstallmentService`, `InstallmentsPanel`; `TransactionForm` taksit modu (+ `presetInstallment`); `DebtsScreen` üçüncü sekme "Taksitler" + FAB taksitli alışveriş; `TransactionsScreen` "Taksit i/N" etiketi, plan silme; `TransactionService` plan join; yedek/silme `installment_plans` ve yeni sütunları kapsıyor. 6b: `NotificationService.scheduleMonthly`, `AccountService.syncDueReminder` (ekle/güncelle/arşivle) + `rescheduleDueReminders` (içe aktarma). `AccountPicker` seçili çipi görünür alana kaydırıyor (önseçili kart ekran dışında kalıyordu).

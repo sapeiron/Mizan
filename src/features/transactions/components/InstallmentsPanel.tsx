@@ -8,6 +8,7 @@ import { formatMoney, parseLocalDate } from '../../../core/utils/format';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { ThemeColors } from '../../../core/theme/colors';
 import { AppAlert } from '../../../components/AppDialog';
+import { HeroCard } from '../../../components/HeroCard';
 
 interface Props {
     /** Changes when a plan was added elsewhere, to reload. */
@@ -76,7 +77,7 @@ export function InstallmentsPanel({ reloadKey }: Props) {
 
     return (
         <ScrollView contentContainerStyle={styles.content}>
-            <View style={styles.summaryCard}>
+            <HeroCard style={styles.summaryCard}>
                 <Text style={styles.summaryLabel}>Bu ayın taksitleri</Text>
                 <Text style={styles.summaryAmount}>
                     {monthTotals.length === 0
@@ -90,7 +91,7 @@ export function InstallmentsPanel({ reloadKey }: Props) {
                               .map(([c, v]) => formatMoney(v, c))
                               .join(' + ')}`}
                 </Text>
-            </View>
+            </HeroCard>
 
             {plans.length === 0 ? (
                 <View style={styles.emptyCard}>
@@ -146,17 +147,11 @@ export function InstallmentsPanel({ reloadKey }: Props) {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
     content: { padding: 16, paddingBottom: 96 },
-    summaryCard: {
-        backgroundColor: colors.surface,
-        borderRadius: 20,
-        padding: 20,
-        borderWidth: 1,
-        borderColor: colors.border,
-        marginBottom: 16,
-    },
-    summaryLabel: { fontSize: 14, color: colors.textSecondary, fontWeight: '500' },
-    summaryAmount: { fontSize: 28, fontWeight: '800', color: colors.text, marginTop: 4, fontVariant: ['tabular-nums'] },
-    summaryDetail: { fontSize: 13, color: colors.textSecondary, marginTop: 4 },
+    // Inside HeroCard: hero* tokens only
+    summaryCard: { marginBottom: 16 },
+    summaryLabel: { fontSize: 14, color: colors.heroTextSecondary, fontWeight: '500' },
+    summaryAmount: { fontSize: 28, fontWeight: '800', color: colors.heroText, marginTop: 4, fontVariant: ['tabular-nums'] },
+    summaryDetail: { fontSize: 13, color: colors.heroTextSecondary, marginTop: 4 },
 
     planCard: {
         backgroundColor: colors.surface,

@@ -13,17 +13,17 @@
 
 ## Renk token'ları
 
-Zümrüt tema (2026-10-28). Açık: derin zümrüt + hafif yeşil tonlu zemin. Koyu: yeşil-siyah zemin + parlak zümrüt (koyu yazı alır).
+Zümrüt tema (2026-10-28). Açık: derin zümrüt + hafif yeşil tonlu zemin (kullanıcı onayladı). Koyu (2026-10-29 rev.): ilk sürüm (yeşil-siyah zemin `#06120D`, kart `#0E1D16`) "boğuk" bulundu; katmanlar ayrışmıyordu. Yeni koyu: hafif yeşil tonlu nötr antrasit, belirgin katman basamakları, nane tonlu beyaz yazı; renk vurgusu zümrüt aksanlar ve **gradyanlı hero kartlardan** gelir.
 
 | Token | Açık | Koyu | Kullanım |
 |---|---|---|---|
-| `background` | `#F3F7F5` | `#06120D` | Ekran zemini |
-| `surface` / `card` | `#FFFFFF` | `#0E1D16` | Kart, sheet, tab bar |
-| `surfaceMuted` | `#EEF5F1` | `#15281F` | Input zemini, seçilmemiş çip, ikincil buton |
-| `border` | `#D5E3DB` | `#22392D` | Ayırıcı, input kenarı |
-| `text` | `#0A1F16` | `#E9F4EE` | Ana metin |
-| `textSecondary` | `#3D584B` | `#9CB4A8` | Etiket, meta |
-| `textTertiary` | `#526B60` | `#7F988C` | İpucu, tarih |
+| `background` | `#F3F7F5` | `#0C1210` | Ekran zemini |
+| `surface` / `card` | `#FFFFFF` | `#151C19` | Kart, sheet, tab bar |
+| `surfaceMuted` | `#EEF5F1` | `#1E2723` | Input zemini, seçilmemiş çip, ikincil buton |
+| `border` | `#D5E3DB` | `#2B3631` | Ayırıcı, input kenarı |
+| `text` | `#0A1F16` | `#F1F7F4` | Ana metin |
+| `textSecondary` | `#3D584B` | `#A3B5AD` | Etiket, meta |
+| `textTertiary` | `#526B60` | `#879A92` | İpucu, tarih |
 | `primary` | `#047857` | `#34D399` | Ana eylem, aktif sekme, ilerleme |
 | `onPrimary` | `#FFFFFF` | `#052E1F` | primary zemin üstü metin |
 | `income` | `#157036` | `#4ADE80` | Gelir, pozitif |
@@ -33,6 +33,8 @@ Zümrüt tema (2026-10-28). Açık: derin zümrüt + hafif yeşil tonlu zemin. K
 | `gold` | `#8F5806` | `#FBBF24` | Altın |
 | `error` | `#C81E1E` | `#F87171` | Yıkıcı eylem, gider kaydet butonu |
 | `info` | `#0E7490` | `#22D3EE` | Bilgi diyaloğu |
+
+**Hero kartlar (`components/HeroCard.tsx`):** Ekranın üstündeki özet kartı (Genel Bakış "Bu ayın neti", Varlıklar "Hesaplardaki net", Taksitler "Bu ayın taksitleri"). Koyu temada `heroGradient` `#033B2E → #05513D → #066A4D` (sol üst -> sağ alt), açık temada tek renk beyaz (= eski kart). İçerik yalnız `heroText` (beyaz/koyu), `heroTextSecondary` (koyuda %90 nane beyazı), `heroMuted` (iç kutular, koyuda %8 beyaz), `heroTrack`/`heroFill` (ilerleme), `heroBorder` kullanır. Gradyanın her noktasında metin ≥4.5:1 (script ile). Ekran başına en fazla bir hero kart.
 
 **Renkli zemin üstü yazı:** `readableTextOn(bg)` (`colors.ts`) beyaz ile `#06120D` arasından kontrastı yüksek olanı seçer. Açık temada koyu tonlar -> beyaz, koyu temada parlak tonlar -> koyu yazı. Renkli zeminli her buton/çip bunu kullanır (`SegmentedControl`, `AppDialog`, form kaydet butonları, Al/Sat, Tüm Verileri Sil). `onPrimary` yalnız `primary` zemin için.
 

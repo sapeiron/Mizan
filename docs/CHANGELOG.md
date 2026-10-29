@@ -2,6 +2,23 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-10-30 — BUG-25: diyalog düğme taşması
+
+- Dışa aktarma diyaloğunda (3 düğme) düğmeler kartın dışına taşıyordu (ekran görüntüsüyle görüldü). `AppDialog`: `flex: 1` yalnız yan yana dizilimde. `tsc` temiz; kullanıcı doğruladı.
+
+## 2026-10-30 — BUG-24: yedek dosyası seçilemiyor
+
+- **Belirti (kullanıcı):** WhatsApp'a gönderilen yedek, içe aktarmada seçilemedi.
+- **Ne:** `BackupService.importData` seçici `type: '*/*'`. `exportData(target)`: `'device'` = `StorageAccessFramework` ile kullanıcının seçtiği klasöre `mizan-backup-YYYY-MM-DD.json` (Android 11+ İndirilenler kökünü vermez, alt klasör gerekir), `'share'` = eski paylaşım. Ayarlar: Android'de "Cihaza Kaydet / Paylaş / İptal" diyaloğu, kayıtta başarı mesajı; hata başlığı "Dışa aktarılamadı".
+- **Doğrulama:** `tsc` temiz. Cihaz testi kullanıcıda. Native değişiklik yok (expo-file-system/legacy SAF zaten var).
+
+## 2026-10-30 — BUG-23: veri silme FK hatası
+
+- **Belirti (kullanıcı):** Ayarlar > Tüm Verileri Sil hata veriyor. logcat: `FOREIGN KEY constraint failed` (`Failed to clear data`).
+- **Sebep:** `DELETE FROM categories`, `installment_plans`'tan önceydi (plan -> kategori FK'si). Aynı sıra `BackupService.importData`'da da vardı.
+- **Düzeltme:** `db.ts` `deleteAllUserData()` (transactions, installment_plans, investment_transactions, transfers, debts, categories, accounts); `clearAllData` ve içe aktarma bunu çağırır.
+- **Doğrulama:** `tsc` temiz; Node (`node:sqlite`, FK açık, plan+transfer+yatırım+borç verisi): eski sıra FK hatası, yeni sıra OK. Cihaz testi kullanıcıda.
+
 ## 2026-10-30 — Derleme öncesi kontrol (`expo-doctor`)
 
 - `assets/icon|adaptive-icon|splash.png` aslında JPEG'di -> aynı piksellerle gerçek PNG'ye çevrildi. `expo-font` doğrudan bağımlılık (vector-icons peer'i; config plugin app.json'a eklendi).

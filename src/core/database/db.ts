@@ -81,7 +81,25 @@ export const seedCategories = async () => {
 };
 
 /**
- * DANGER: Deletes all user data (transactions, debts, categories) 
+ * Deletes every user table, children before parents (foreign keys are on:
+ * installment_plans references categories and accounts, transactions and
+ * investment_transactions reference accounts). Caller wraps it in a
+ * transaction. Shared by "Tüm Verileri Sil" and backup import.
+ */
+export const deleteAllUserData = async () => {
+  await db.execAsync(`
+    DELETE FROM transactions;
+    DELETE FROM installment_plans;
+    DELETE FROM investment_transactions;
+    DELETE FROM transfers;
+    DELETE FROM debts;
+    DELETE FROM categories;
+    DELETE FROM accounts;
+  `);
+};
+
+/**
+ * DANGER: Deletes all user data (transactions, debts, categories)
  * and reseeds the deafult data.
  */
 export const clearAllData = async () => {
@@ -91,17 +109,8 @@ export const clearAllData = async () => {
 
     // All or nothing: a failure halfway must not leave half-deleted data
     await db.withTransactionAsync(async () => {
-      await db.execAsync(`
-            DELETE FROM transactions;
-            DELETE FROM debts;
-            DELETE FROM categories;
-            DELETE FROM transfers;
-            DELETE FROM investment_transactions;
-            DELETE FROM installment_plans;
-            DELETE FROM accounts;
-            -- We keep currencies mostly static, but could delete if we wanted a full hard reset.
-            -- Deleting categories triggers needing a re-seed.
-        `);
+      // Currencies stay (static); categories are re-seeded below
+      await deleteAllUserData();
 
       // Re-seed default tables
       await seedCategories();

@@ -45,7 +45,7 @@ src/
   core/
     database/db.ts            initDatabase (FK + migration + seed), clearAllData, getDB
     database/migrations.ts    Sürümlü şema migration'ları (user_version)
-    services/BackupService.ts JSON dışa/içe aktarma; içe aktarma önce parseBackup ile doğrular, sonra tek transaction'da değiştirir (hata = eski veri korunur)
+    services/BackupService.ts JSON dışa aktarma (Android: klasöre kaydet veya paylaş) / içe aktarma (seçici */*); içe aktarma önce parseBackup ile doğrular, sonra tek transaction'da değiştirir (hata = eski veri korunur)
     services/backupValidation.ts Saf: parseBackup (JSON, meta.app, tablolar, zorunlu alanlar), BackupFormatError
     services/NotificationService.ts  local bildirim kanal/izin/planlama/iptal
     theme/colors.ts           lightColors / darkColors (yalnızca Dashboard kullanıyor)

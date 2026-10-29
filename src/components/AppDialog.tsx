@@ -66,6 +66,8 @@ export function AppDialogHost({ children }: { children: ReactNode }) {
     const styles = createStyles(colors);
     const accent = dialog ? variantColor(dialog.variant, colors) : colors.primary;
     const cancelButton = dialog?.buttons.find(b => b.style === 'cancel');
+    // More than two buttons don't fit side by side
+    const stacked = (dialog?.buttons.length ?? 0) > 2;
 
     return (
         <>
@@ -87,7 +89,7 @@ export function AppDialogHost({ children }: { children: ReactNode }) {
                             <Text style={styles.title}>{dialog.title}</Text>
                             {dialog.message ? <Text style={styles.message}>{dialog.message}</Text> : null}
 
-                            <View style={[styles.buttons, dialog.buttons.length > 2 && styles.buttonsStacked]}>
+                            <View style={[styles.buttons, stacked && styles.buttonsStacked]}>
                                 {dialog.buttons.map((button, index) => {
                                     const isCancel = button.style === 'cancel';
                                     const isDestructive = button.style === 'destructive';
@@ -101,6 +103,7 @@ export function AppDialogHost({ children }: { children: ReactNode }) {
                                             accessibilityRole="button"
                                             style={({ pressed }) => [
                                                 styles.button,
+                                                !stacked && styles.buttonInRow,
                                                 { backgroundColor: bg, opacity: pressed ? 0.85 : 1 },
                                             ]}
                                         >
@@ -163,13 +166,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         flexDirection: 'column',
     },
     button: {
-        flex: 1,
         minHeight: 48,
         borderRadius: 12,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 12,
         overflow: 'hidden',
+    },
+    // Only side by side: in a column, flex: 1 (basis 0) made the card ignore
+    // the buttons' height and they overflowed below it
+    buttonInRow: {
+        flex: 1,
     },
     buttonText: {
         fontSize: 16,

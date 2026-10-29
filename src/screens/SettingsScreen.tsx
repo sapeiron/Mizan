@@ -61,15 +61,35 @@ export default function SettingsScreen() {
         );
     };
 
-    const handleExport = async () => {
+    const runExport = async (target: 'share' | 'device') => {
         try {
             setLoading(true);
-            await BackupService.exportData();
+            const saved = await BackupService.exportData(target);
+            if (saved && target === 'device') {
+                AppAlert.alert('Yedek kaydedildi', 'Dosya seçtiğiniz klasöre kaydedildi. İçe aktarırken oradan seçebilirsiniz.', undefined, 'success');
+            }
         } catch (error) {
-            AppAlert.alert('Hata', 'Dışa aktarma başarısız oldu.', undefined, 'error');
+            AppAlert.alert('Dışa aktarılamadı', 'Yedek dosyası oluşturulurken bir hata oluştu.', undefined, 'error');
         } finally {
             setLoading(false);
         }
+    };
+
+    // Android: saving to a folder keeps the file pickable for a later import
+    const handleExport = () => {
+        if (Platform.OS !== 'android') {
+            runExport('share');
+            return;
+        }
+        AppAlert.alert(
+            'Yedeği nereye aktaralım?',
+            'Cihaza kaydederseniz bir klasör seçin (ör. İndirilenler içinde "Mizan" klasörü). Paylaş ile WhatsApp, Drive vb. uygulamalara gönderebilirsiniz.',
+            [
+                { text: 'Cihaza Kaydet', onPress: () => runExport('device') },
+                { text: 'Paylaş', onPress: () => runExport('share') },
+                { text: 'İptal', style: 'cancel' },
+            ]
+        );
     };
 
     const handleImport = () => {

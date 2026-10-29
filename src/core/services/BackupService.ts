@@ -2,7 +2,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
-import { getDB, seedCategories } from '../database/db';
+import { getDB, deleteAllUserData, seedCategories } from '../database/db';
 import { toLocalDateString } from '../utils/format';
 import { NotificationService } from './NotificationService';
 import { AccountService } from '../../features/accounts/services/AccountService';
@@ -58,10 +58,12 @@ const rescheduleReminders = async () => {
 export const BackupService = {
     /**
      * Exports all core data (Transactions, Debts, Categories, Accounts,
-     * Transfers, Investments) to a JSON file and prompts the user to
-     * share/save it. Cached rates are not exported (refetched anyway).
+     * Transfers, Investments) to a JSON file: either saved into a folder the
+     * user picks ('device', Android) or handed to the share sheet ('share').
+     * Cached rates are not exported (refetched anyway). Returns false if the
+     * user cancelled the folder picker.
      */
-    exportData: async (): Promise<void> => {
+    exportData: async (target: 'share' | 'device' = 'share'): Promise<boolean> => {
         try {
             const db = getDB();
 
@@ -95,18 +97,26 @@ export const BackupService = {
                 }
             };
 
-            // 3. Define file path
-            const dateStr = toLocalDateString(new Date());
-            const fileName = `mizan-backup-${dateStr}.json`;
-            const fileUri = FileSystem.documentDirectory + fileName;
-
-            // 4. Write data to file
+            const baseName = `mizan-backup-${toLocalDateString(new Date())}`;
             const jsonString = JSON.stringify(backupData, null, 2);
+
+            // 3a. Save into a folder the user picks (Android). The app's own
+            // documentDirectory is private: files there can't be picked again.
+            if (target === 'device') {
+                const SAF = FileSystem.StorageAccessFramework;
+                const permission = await SAF.requestDirectoryPermissionsAsync();
+                if (!permission.granted) return false;
+                // Android adds ".json" from the MIME type
+                const uri = await SAF.createFileAsync(permission.directoryUri, baseName, 'application/json');
+                await FileSystem.writeAsStringAsync(uri, jsonString, { encoding: FileSystem.EncodingType.UTF8 });
+                return true;
+            }
+
+            // 3b. Write a temporary copy and open the share sheet
+            const fileUri = FileSystem.documentDirectory + `${baseName}.json`;
             await FileSystem.writeAsStringAsync(fileUri, jsonString, {
                 encoding: FileSystem.EncodingType.UTF8
             });
-
-            // 5. Share the file
             if (await Sharing.isAvailableAsync()) {
                 await Sharing.shareAsync(fileUri, {
                     mimeType: 'application/json',
@@ -115,6 +125,7 @@ export const BackupService = {
             } else {
                 throw new Error('Paylaşım özelliği bu cihazda kullanılamıyor.');
             }
+            return true;
 
         } catch (error) {
             console.error('Backup failed:', error);
@@ -130,7 +141,10 @@ export const BackupService = {
      */
     importData: async (): Promise<boolean> => {
         const result = await DocumentPicker.getDocumentAsync({
-            type: 'application/json',
+            // Not just application/json: files saved from WhatsApp or the
+            // Downloads folder often carry octet-stream/text MIME types and
+            // would be greyed out. parseBackup checks the content anyway.
+            type: '*/*',
             copyToCacheDirectory: true
         });
         if (result.canceled) {
@@ -146,15 +160,7 @@ export const BackupService = {
             // foreign_keys is enabled per connection, and references must be
             // checked. Other screens only read meanwhile.
             await db.withTransactionAsync(async () => {
-                await db.execAsync(`
-                    DELETE FROM transactions;
-                    DELETE FROM debts;
-                    DELETE FROM categories;
-                    DELETE FROM transfers;
-                    DELETE FROM investment_transactions;
-                    DELETE FROM installment_plans;
-                    DELETE FROM accounts;
-                `);
+                await deleteAllUserData();
 
                 // Parents before children (foreign keys)
                 for (const a of data.accounts) {

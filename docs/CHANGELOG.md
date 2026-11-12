@@ -2,6 +2,12 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-11-12 — Serbest taksit sayısı
+
+- **Neden (kullanıcı):** Taksit sayısı yalnız 2/3/4/6/9/12'den seçilebiliyordu; 24 vb. girilmek istendi.
+- **Ne:** `TransactionForm`: "Taksit Sayısı (ay)" sayı alanı (2–36, `installment_plans` CHECK sınırı) + hızlı seçim 3/6/9/12/18/24; geçersizse ipucu ve kayıtta uyarı (`parseInstallmentCount`). Yalnız JS: `eas update` ile yayınlanabilir.
+- **Doğrulama:** `tsc` temiz. Cihaz testi kullanıcıda.
+
 ## 2026-11-12 — Uzaktan güncelleme (K11) ve 1.0.1
 
 - **Neden:** Kullanıcı 1.0.0 APK'yı (EAS build `10499097`, versionCode 2, commit `7650c76`) kurmuş; güncellemelerin herkese elle APK kurdurmadan ulaşması istendi.

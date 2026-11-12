@@ -42,7 +42,19 @@ const PAYMENT_OPTIONS: SegmentOption<'SINGLE' | 'INSTALLMENT'>[] = [
     { label: 'Taksitli', value: 'INSTALLMENT' },
 ];
 
-const INSTALLMENT_COUNT_OPTIONS: SegmentOption<string>[] = ['2', '3', '4', '6', '9', '12'].map(n => ({ label: n, value: n }));
+// Quick picks; any count in range can be typed
+const INSTALLMENT_COUNT_OPTIONS: SegmentOption<string>[] = ['3', '6', '9', '12', '18', '24'].map(n => ({ label: n, value: n }));
+// installment_plans CHECK (migration v6)
+const MIN_INSTALLMENTS = 2;
+const MAX_INSTALLMENTS = 36;
+
+/** Typed installment count, or null when not a whole number in range. */
+const parseInstallmentCount = (input: string): number | null => {
+    const trimmed = input.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    const count = Number(trimmed);
+    return count >= MIN_INSTALLMENTS && count <= MAX_INSTALLMENTS ? count : null;
+};
 
 interface Props {
     visible: boolean;
@@ -205,6 +217,7 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
     const canInstall = type === 'EXPENSE' && !editing && selectedAccount?.type === 'CREDIT_CARD';
     const useInstallment = canInstall && installment;
     const paidBefore = Number(paidCount) || 0;
+    const validCount = parseInstallmentCount(installmentCount);
 
     // Installments fall on the card's due day: start from the next one
     useEffect(() => {
@@ -222,7 +235,7 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                 description: note.trim() || categoryName,
                 category_id: category,
                 total_amount: total,
-                installment_count: Number(installmentCount),
+                installment_count: validCount!,
                 paid_count: paidBefore,
                 next_due_date: toLocalDateString(txDate),
             });
@@ -247,7 +260,11 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
         }
 
         if (useInstallment) {
-            if (!/^\d*$/.test(paidCount.trim()) || paidBefore >= Number(installmentCount)) {
+            if (validCount === null) {
+                AppAlert.alert('Geçersiz taksit sayısı', `Taksit sayısı ${MIN_INSTALLMENTS} ile ${MAX_INSTALLMENTS} arasında olmalı.`, undefined, 'warning');
+                return;
+            }
+            if (!/^\d*$/.test(paidCount.trim()) || paidBefore >= validCount) {
                 AppAlert.alert('Geçersiz sayı', 'Ödenmiş taksit sayısı, taksit sayısından küçük olmalı.', undefined, 'warning');
                 return;
             }
@@ -311,8 +328,8 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
         ? (isExpense ? 'Gideri Düzenle' : 'Geliri Düzenle')
         : useInstallment ? 'Taksitli Alışveriş' : (isExpense ? 'Yeni Gider' : 'Yeni Gelir');
     const parsedTotal = parseAmount(amount);
-    const perInstallment = useInstallment && parsedTotal !== null
-        ? splitInstallments(parsedTotal, Number(installmentCount))[0]
+    const perInstallment = useInstallment && parsedTotal !== null && validCount !== null
+        ? splitInstallments(parsedTotal, validCount)[0]
         : null;
 
     return (
@@ -373,15 +390,28 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                             />
                             {installment && (
                                 <>
-                                    <Text style={styles.label}>Taksit Sayısı</Text>
-                                    <SegmentedControl
-                                        options={INSTALLMENT_COUNT_OPTIONS}
+                                    <Text style={styles.label}>Taksit Sayısı (ay)</Text>
+                                    <TextInput
+                                        style={styles.input}
+                                        keyboardType="number-pad"
                                         value={installmentCount}
-                                        onChange={setInstallmentCount}
+                                        onChangeText={setInstallmentCount}
+                                        placeholder={`${MIN_INSTALLMENTS}–${MAX_INSTALLMENTS}`}
+                                        placeholderTextColor={colors.textTertiary}
+                                        maxLength={2}
                                     />
+                                    <View style={styles.quickPicks}>
+                                        <SegmentedControl
+                                            options={INSTALLMENT_COUNT_OPTIONS}
+                                            value={installmentCount.trim()}
+                                            onChange={setInstallmentCount}
+                                        />
+                                    </View>
                                     <Text style={styles.hint}>
-                                        {perInstallment !== null
-                                            ? `Aylık ${formatMoney(perInstallment, currency)} × ${installmentCount}. Ödenmemiş taksitler kart borcunda görünür; her taksit Borçlar > Taksitler'den "Taksit Öde" ile ödendiğinde gider olur.`
+                                        {validCount === null && installmentCount.trim() !== ''
+                                            ? `Taksit sayısı ${MIN_INSTALLMENTS} ile ${MAX_INSTALLMENTS} arasında olmalı.`
+                                            : perInstallment !== null
+                                            ? `Aylık ${formatMoney(perInstallment, currency)} × ${validCount}. Ödenmemiş taksitler kart borcunda görünür; her taksit Borçlar > Taksitler'den "Taksit Öde" ile ödendiğinde gider olur.`
                                             : 'Toplam tutarı girin; aylık taksit burada hesaplanır.'}
                                     </Text>
 
@@ -527,7 +557,7 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                             <ActivityIndicator color={readableTextOn(saveColor)} />
                         ) : (
                             <Text style={[styles.saveButtonText, { color: readableTextOn(saveColor) }]}>
-                                {editing ? 'Güncelle' : useInstallment ? `${installmentCount} Taksit Oluştur` : 'Kaydet'}
+                                {editing ? 'Güncelle' : useInstallment ? `${validCount ?? ''} Taksit Oluştur`.trim() : 'Kaydet'}
                             </Text>
                         )}
                     </Touchable>
@@ -587,6 +617,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         color: colors.textTertiary,
         paddingVertical: 4,
     },
+    quickPicks: { marginTop: 8 },
     hint: {
         fontSize: 12,
         color: colors.textTertiary,

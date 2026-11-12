@@ -158,11 +158,28 @@ export interface CreateInstallmentPlanDTO {
     category_id: string;
     total_amount: number;
     installment_count: number;
-    /** Date of the first installment (YYYY-MM-DD); the rest follow monthly. */
-    first_date: string;
+    /** Installments already paid before the plan was entered (no expense is created for them). */
+    paid_count: number;
+    /** Due date (YYYY-MM-DD) of installment paid_count + 1; the others are a month apart. */
+    next_due_date: string;
 }
 
-/** A plan with figures derived from its generated transactions. */
+/** One installment of a plan. Unpaid ones add to the card debt only. */
+export interface Installment {
+    id: string;
+    plan_id: string;
+    installment_no: number;
+    due_date: string; // YYYY-MM-DD
+    amount: number;
+    /** Payment date; null = unpaid. */
+    paid_at: string | null;
+    /** Expense created by "Taksit Öde"; null when marked paid at entry. */
+    transaction_id: string | null;
+    /** Joined: account the payment came from. */
+    account_name?: string | null;
+}
+
+/** A plan with figures derived from its installments. */
 export interface InstallmentPlanSummary {
     id: string;
     account_id: string;
@@ -172,12 +189,13 @@ export interface InstallmentPlanSummary {
     total_amount: number;
     installment_count: number;
     first_date: string;
-    /** Installments dated today or earlier. */
+    category_id: string;
     paid_count: number;
-    /** Sum of installments dated after today. */
+    /** Sum of unpaid installments. */
     remaining_amount: number;
-    /** Date of the next installment after today, null when finished. */
+    /** Due date of the first unpaid installment, null when finished. */
     next_date: string | null;
+    next_no: number | null;
     next_amount: number | null;
 }
 

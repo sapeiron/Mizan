@@ -17,7 +17,7 @@ import { IncomeService } from '../services/IncomeService';
 import { ExpenseService } from '../services/ExpenseService';
 import { CategoryService } from '../services/CategoryService';
 import { InstallmentService } from '../services/InstallmentService';
-import { splitInstallments } from '../installmentCalc';
+import { nextDueDate, splitInstallments } from '../installmentCalc';
 import { Category, CurrencyCode, GoldType, Transaction, TransactionType } from '../types';
 import { CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS } from '../options';
 import { NotificationService } from '../../../core/services/NotificationService';
@@ -83,6 +83,8 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
     // Card installment purchase (new expenses on a credit card only)
     const [installment, setInstallment] = useState(false);
     const [installmentCount, setInstallmentCount] = useState('3');
+    // Installments paid before the plan is entered (e.g. an older purchase)
+    const [paidCount, setPaidCount] = useState('');
 
     // Accounts to choose from; an archived account of the edited record stays selectable
     useEffect(() => {
@@ -125,6 +127,7 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
             setAccountId(null);
             setInstallment(presetInstallment);
             setInstallmentCount('3');
+            setPaidCount('');
             setType(presetInstallment ? 'EXPENSE' : initialType);
             setAmount('');
             setCurrency('TRY');
@@ -201,6 +204,14 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
     // Installments: only for new expenses paid with a credit card
     const canInstall = type === 'EXPENSE' && !editing && selectedAccount?.type === 'CREDIT_CARD';
     const useInstallment = canInstall && installment;
+    const paidBefore = Number(paidCount) || 0;
+
+    // Installments fall on the card's due day: start from the next one
+    useEffect(() => {
+        if (useInstallment && selectedAccount?.due_day) {
+            setTxDate(parseLocalDate(nextDueDate(toLocalDateString(new Date()), selectedAccount.due_day)));
+        }
+    }, [useInstallment, selectedAccount?.id]);
 
     const saveInstallmentPlan = async (total: number, category: string) => {
         try {
@@ -212,7 +223,8 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                 category_id: category,
                 total_amount: total,
                 installment_count: Number(installmentCount),
-                first_date: toLocalDateString(txDate),
+                paid_count: paidBefore,
+                next_due_date: toLocalDateString(txDate),
             });
             onSaved();
         } catch (error: any) {
@@ -235,6 +247,10 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
         }
 
         if (useInstallment) {
+            if (!/^\d*$/.test(paidCount.trim()) || paidBefore >= Number(installmentCount)) {
+                AppAlert.alert('Geçersiz sayı', 'Ödenmiş taksit sayısı, taksit sayısından küçük olmalı.', undefined, 'warning');
+                return;
+            }
             await saveInstallmentPlan(value, categoryId);
             return;
         }
@@ -365,8 +381,22 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                                     />
                                     <Text style={styles.hint}>
                                         {perInstallment !== null
-                                            ? `Aylık ${formatMoney(perInstallment, currency)} × ${installmentCount}. Kartın borcu tamamı kadar artar; her taksit kendi ayında gider olarak görünür.`
+                                            ? `Aylık ${formatMoney(perInstallment, currency)} × ${installmentCount}. Ödenmemiş taksitler kart borcunda görünür; her taksit Borçlar > Taksitler'den "Taksit Öde" ile ödendiğinde gider olur.`
                                             : 'Toplam tutarı girin; aylık taksit burada hesaplanır.'}
+                                    </Text>
+
+                                    <Text style={styles.label}>Daha Önce Ödenmiş Taksit</Text>
+                                    <TextInput
+                                        style={styles.input}
+                                        keyboardType="number-pad"
+                                        value={paidCount}
+                                        onChangeText={setPaidCount}
+                                        placeholder="0"
+                                        placeholderTextColor={colors.textTertiary}
+                                        maxLength={2}
+                                    />
+                                    <Text style={styles.hint}>
+                                        Eski bir alışverişi giriyorsanız ödediğiniz taksit sayısı. Bunlar gidere ve kart borcuna eklenmez.
                                     </Text>
                                 </>
                             )}
@@ -397,7 +427,9 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                     <Text style={styles.label}>Kategori</Text>
                     <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} />
 
-                    <Text style={styles.label}>{useInstallment ? 'İlk Taksit Tarihi' : 'İşlem Tarihi'}</Text>
+                    <Text style={styles.label}>
+                        {useInstallment ? (paidBefore > 0 ? `${paidBefore + 1}. Taksit Tarihi` : 'İlk Taksit Tarihi') : 'İşlem Tarihi'}
+                    </Text>
                     <Touchable style={styles.dateButton} onPress={() => setShowTxDatePicker(true)}>
                         <Text style={styles.dateButtonText}>{txDate.toLocaleDateString('tr-TR')}</Text>
                     </Touchable>

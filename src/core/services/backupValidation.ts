@@ -11,10 +11,11 @@ const REQUIRED: Record<string, Record<string, FieldType>> = {
     transfers: { id: 'string', from_account_id: 'string', to_account_id: 'string', amount: 'number', to_amount: 'number', date: 'string' },
     investments: { id: 'string', asset: 'string', side: 'string', quantity: 'number', unit_price: 'number', date: 'string' },
     installmentPlans: { id: 'string', account_id: 'string', description: 'string', category_id: 'string', total_amount: 'number', installment_count: 'number', first_date: 'string' },
+    installments: { id: 'string', plan_id: 'string', installment_no: 'number', due_date: 'string', amount: 'number' },
 };
 
 /** Tables that may be missing in backups made by older versions. */
-const OPTIONAL_TABLES = ['accounts', 'transfers', 'investments', 'installmentPlans'];
+const OPTIONAL_TABLES = ['accounts', 'transfers', 'investments', 'installmentPlans', 'installments'];
 
 export type BackupTables = Record<keyof typeof REQUIRED, any[]>;
 

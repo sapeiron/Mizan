@@ -68,7 +68,7 @@ export default function TransactionsScreen() {
         if (item.installment_plan_id) {
             AppAlert.alert(
                 `Taksit ${item.installment_no}/${item.installment_count ?? '?'}`,
-                'Bu kayıt bir taksitli alışverişin parçası. Planı Borçlar > Taksitler sekmesinden görebilir veya silebilirsiniz.',
+                'Bu kayıt bir taksit ödemesi. Planı Borçlar > Taksitler sekmesinden görebilirsiniz; bu kaydı silerseniz ödeme geri alınır.',
                 undefined,
                 'info'
             );
@@ -98,7 +98,7 @@ export default function TransactionsScreen() {
     const handleDelete = (item: Transaction) => {
         const isExpense = item.type === 'EXPENSE';
         const message = item.installment_plan_id
-            ? `Bu taksit tek başına silinemez. "${item.note ?? 'Taksitli alışveriş'}" planının tüm ${item.installment_count ?? ''} taksiti silinecek.`
+            ? `${item.installment_no}. taksit ödemesi geri alınacak; taksit yeniden ödenmemiş olur ve kart borcuna eklenir.`
             : item.debt_id
             ? `${formatTransactionAmount(item)} tutarındaki ${isExpense ? 'borç ödemesi' : 'tahsilat'} geri alınacak ve ${isExpense ? 'borç' : 'alacak'} tekrar açılacak.`
             : `${formatTransactionAmount(item)} tutarındaki ${isExpense ? 'gider' : 'gelir'} kaydını silmek istiyor musunuz?`;
@@ -114,7 +114,7 @@ export default function TransactionsScreen() {
                     onPress: async () => {
                         try {
                             if (item.installment_plan_id) {
-                                await InstallmentService.deletePlan(item.installment_plan_id);
+                                await InstallmentService.revertPayment(item.id);
                             } else if (item.debt_id) {
                                 await DebtsService.revertPayment(item.id);
                             } else if (isExpense) {

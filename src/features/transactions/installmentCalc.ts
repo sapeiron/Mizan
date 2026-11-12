@@ -23,3 +23,14 @@ export const splitInstallments = (total: number, count: number): number[] => {
     parts[count - 1] = Math.round((total - base * (count - 1)) * 100) / 100;
     return parts;
 };
+
+/**
+ * First date on or after `today` (YYYY-MM-DD) whose day is `dueDay`,
+ * clamped to the month's length (due day 31 -> Nov 30).
+ */
+export const nextDueDate = (today: string, dueDay: number): string => {
+    const [y, m] = today.split('-').map(Number);
+    const base = `${y}-${pad(m)}-${pad(dueDay)}`;
+    const thisMonth = addMonthsClamped(base, 0);
+    return thisMonth >= today ? thisMonth : addMonthsClamped(base, 1);
+};

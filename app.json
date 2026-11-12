@@ -2,7 +2,13 @@
   "expo": {
     "name": "Mizan",
     "slug": "Mizan",
-    "version": "1.0.0",
+    "version": "1.0.1",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/50ff5fd4-69bd-485b-b6b2-9b1ac750dc2d"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

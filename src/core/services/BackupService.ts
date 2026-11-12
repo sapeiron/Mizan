@@ -55,6 +55,25 @@ const rescheduleReminders = async () => {
     }
 };
 
+/**
+ * Same conversion as migration v7 (kept separate: shipped migrations never
+ * change). Installment expenses dated up to today stay as paid, later ones
+ * become unpaid installment rows.
+ */
+const convertLegacyInstallments = async () => {
+    await getDB().execAsync(`
+        INSERT INTO installments (id, plan_id, installment_no, due_date, amount, paid_at, transaction_id)
+        SELECT lower(hex(randomblob(16))), t.installment_plan_id, t.installment_no, t.date, t.amount,
+               CASE WHEN t.date <= date('now', 'localtime') THEN t.date END,
+               CASE WHEN t.date <= date('now', 'localtime') THEN t.id END
+        FROM transactions t
+        WHERE t.installment_plan_id IS NOT NULL AND t.deleted_at IS NULL;
+
+        DELETE FROM transactions
+        WHERE installment_plan_id IS NOT NULL AND date > date('now', 'localtime');
+    `);
+};
+
 export const BackupService = {
     /**
      * Exports all core data (Transactions, Debts, Categories, Accounts,
@@ -68,14 +87,15 @@ export const BackupService = {
             const db = getDB();
 
             // 1. Fetch all data concurrently
-            const [transactions, categories, debts, accounts, transfers, investments, installmentPlans] = await Promise.all([
+            const [transactions, categories, debts, accounts, transfers, investments, installmentPlans, installments] = await Promise.all([
                 db.getAllAsync('SELECT * FROM transactions'),
                 db.getAllAsync('SELECT * FROM categories'),
                 db.getAllAsync('SELECT * FROM debts'),
                 db.getAllAsync('SELECT * FROM accounts'),
                 db.getAllAsync('SELECT * FROM transfers'),
                 db.getAllAsync('SELECT * FROM investment_transactions'),
-                db.getAllAsync('SELECT * FROM installment_plans')
+                db.getAllAsync('SELECT * FROM installment_plans'),
+                db.getAllAsync('SELECT * FROM installments')
             ]);
 
             // 2. Prepare JSON structure
@@ -93,7 +113,8 @@ export const BackupService = {
                     accounts,
                     transfers,
                     investments,
-                    installmentPlans
+                    installmentPlans,
+                    installments
                 }
             };
 
@@ -205,6 +226,18 @@ export const BackupService = {
                         `INSERT INTO transactions (id, amount, currency_code, gold_type, category_id, note, date, type, due_date, reminder_date, notification_id, debt_id, account_id, installment_plan_id, installment_no, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                         [t.id, t.amount, t.currency_code, t.gold_type ?? null, t.category_id, t.note ?? null, t.date, t.type, t.due_date ?? null, t.reminder_date ?? null, t.notification_id ?? null, t.debt_id ?? null, t.account_id ?? null, t.installment_plan_id ?? null, t.installment_no ?? null, t.created_at ?? null, t.updated_at ?? null, t.deleted_at ?? null]
                     );
+                }
+
+                for (const i of data.installments) {
+                    await db.runAsync(
+                        `INSERT INTO installments (id, plan_id, installment_no, due_date, amount, paid_at, transaction_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                        [i.id, i.plan_id, i.installment_no, i.due_date, i.amount, i.paid_at ?? null, i.transaction_id ?? null]
+                    );
+                }
+                // Backups made before v7 have no installments: their plans
+                // carry pre-generated expenses. Convert them like migration v7.
+                if (data.installments.length === 0 && data.installmentPlans.length > 0) {
+                    await convertLegacyInstallments();
                 }
 
                 for (const d of data.debts) {

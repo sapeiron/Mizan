@@ -2,6 +2,18 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-11-12 — Uzaktan güncelleme (K11) ve 1.0.1
+
+- **Neden:** Kullanıcı 1.0.0 APK'yı (EAS build `10499097`, versionCode 2, commit `7650c76`) kurmuş; güncellemelerin herkese elle APK kurdurmadan ulaşması istendi.
+- **Ne:** `expo-updates` ~29.0.20; `app.json` `version` 1.0.1, `runtimeVersion: { policy: appVersion }`, `updates.url` (u.expo.dev/projectId); `eas.json` `preview.channel = preview`, `production.channel = production`. Bu APK herkese bir kez elle kurulacak; sonraki JS değişiklikleri `eas update` ile gider.
+- **Doğrulama:** `expo-doctor` 17/18 (kalan: bilinen SDK patch farkları). Derleme kullanıcıda.
+
+## 2026-11-12 — Taksit ödeme modeli (K10, FEAT-07)
+
+- **Neden (kullanıcı):** 4 taksiti ödenmiş eski bir alışveriş girilince taksitler hemen gider oldu, ödenmiş taksitler kart borcunda kaldı; taksitin "Taksit Öde" ile gidere işlenmesi ve sonraki taksitlerin önceden ödenebilmesi istendi. A/B seçenekleri sunuldu, kullanıcı A'yı seçti.
+- **Ne:** Migration **v7** (`installments`, eski plan giderlerinin dönüşümü). `InstallmentService` yeniden: `createPlan(paid_count, next_due_date)`, `payInstallments`, `revertPayment`, `getInstallments`; `getPlans`/`getMonthlyTotals` taksit tablosundan. `BALANCE_SQL` ödenmemiş taksitleri kart borcuna ekler. Yeni `InstallmentPlanModal` (Taksit Öde stepper, kaynak hesap, taksit listesi, geri alma, planı sil). `InstallmentsPanel`: bu ay ödenecek, sıradaki taksit, gecikti, "Öde". `TransactionForm`: "Daha Önce Ödenmiş Taksit", "N. Taksit Tarihi", kartın son ödeme gününe göre tarih önerisi (`installmentCalc.nextDueDate`). `TransactionsScreen`: taksit kaydını silmek = ödemeyi geri almak. `TransferForm` kart hedefinde çift düşme uyarısı. Yedek: `installments` dışa/içe aktarılır, doğrulanır; eski yedeklerde v7 dönüşümü (`convertLegacyInstallments`). `deleteAllUserData` installments'ı plan'dan önce siler.
+- **Doğrulama:** `tsc` temiz. Node (`node:sqlite`, FK açık): v7 sürüm; 12 taksitli eski plan dönüşümünde kart bakiyesi değişmedi (−12.000), 5 ödenmiş/7 ödenmemiş, gelecek giderler silindi; 2 taksit bankadan ödenince kart −10.000, banka 48.000; geri alma kart −11.000, banka 49.000; plan özeti (6 ödendi, kalan 6.000, sıradaki 7); tümünü sil; `nextDueDate` (25'i, ay geçişi, 31 -> 30 Kasım), tarih geri sayımı. Cihaz testi kullanıcıda.
+
 ## 2026-10-30 — BUG-25: diyalog düğme taşması
 
 - Dışa aktarma diyaloğunda (3 düğme) düğmeler kartın dışına taşıyordu (ekran görüntüsüyle görüldü). `AppDialog`: `flex: 1` yalnız yan yana dizilimde. `tsc` temiz; kullanıcı doğruladı.

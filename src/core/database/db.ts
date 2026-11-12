@@ -82,13 +82,14 @@ export const seedCategories = async () => {
 
 /**
  * Deletes every user table, children before parents (foreign keys are on:
- * installment_plans references categories and accounts, transactions and
- * investment_transactions reference accounts). Caller wraps it in a
+ * installments reference installment_plans, which references categories and
+ * accounts; transactions and investment_transactions reference accounts). Caller wraps it in a
  * transaction. Shared by "Tüm Verileri Sil" and backup import.
  */
 export const deleteAllUserData = async () => {
   await db.execAsync(`
     DELETE FROM transactions;
+    DELETE FROM installments;
     DELETE FROM installment_plans;
     DELETE FROM investment_transactions;
     DELETE FROM transfers;

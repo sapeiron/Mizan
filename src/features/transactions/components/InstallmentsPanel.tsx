@@ -5,10 +5,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { InstallmentService } from '../services/InstallmentService';
 import { InstallmentPlanSummary } from '../types';
-import { formatMoney, parseLocalDate } from '../../../core/utils/format';
+import { formatMoney, parseLocalDate, toLocalDateString } from '../../../core/utils/format';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { ThemeColors } from '../../../core/theme/colors';
-import { AppAlert } from '../../../components/AppDialog';
+import { InstallmentPlanModal } from './InstallmentPlanModal';
 import { HeroCard } from '../../../components/HeroCard';
 
 interface Props {
@@ -20,7 +20,8 @@ interface Props {
 export function InstallmentsPanel({ reloadKey }: Props) {
     const { colors } = useTheme();
     const [plans, setPlans] = useState<InstallmentPlanSummary[]>([]);
-    const [monthTotals, setMonthTotals] = useState<{ currency_code: string; total: number }[]>([]);
+    const [monthTotals, setMonthTotals] = useState<{ currency_code: string; total: number; paid: number }[]>([]);
+    const [openPlan, setOpenPlan] = useState<InstallmentPlanSummary | null>(null);
 
     const load = async () => {
         try {
@@ -45,31 +46,10 @@ export function InstallmentsPanel({ reloadKey }: Props) {
         load();
     }, [reloadKey]);
 
-    const handleDelete = (plan: InstallmentPlanSummary) => {
-        AppAlert.alert(
-            'Taksit planını sil',
-            `"${plan.description}" planı ve ${plan.installment_count} taksiti silinecek; kartın borcu da buna göre azalır.`,
-            [
-                { text: 'İptal', style: 'cancel' },
-                {
-                    text: 'Sil',
-                    style: 'destructive',
-                    onPress: async () => {
-                        try {
-                            await InstallmentService.deletePlan(plan.id);
-                            load();
-                        } catch (e) {
-                            AppAlert.alert('Silinemedi', 'Plan silinirken bir hata oluştu.', undefined, 'error');
-                        }
-                    },
-                },
-            ],
-            'warning'
-        );
-    };
-
     const styles = createStyles(colors);
     const active = plans.filter(p => p.next_date !== null);
+    const today = toLocalDateString(new Date());
+    const monthUnpaid = monthTotals.filter(t => t.total - t.paid > 0.005);
     // Remaining totals per currency across unfinished plans
     const remainingByCurrency = new Map<string, number>();
     for (const p of active) {
@@ -85,6 +65,13 @@ export function InstallmentsPanel({ reloadKey }: Props) {
                         ? formatMoney(0, 'TRY')
                         : monthTotals.map(t => formatMoney(t.total, t.currency_code)).join(' + ')}
                 </Text>
+                {monthTotals.length > 0 && (
+                    <Text style={styles.summaryDetail}>
+                        {monthUnpaid.length === 0
+                            ? 'Bu ayın taksitleri ödendi.'
+                            : `Ödenecek ${monthUnpaid.map(t => formatMoney(t.total - t.paid, t.currency_code)).join(' + ')}`}
+                    </Text>
+                )}
                 <Text style={styles.summaryDetail}>
                     {active.length === 0
                         ? 'Devam eden taksit yok.'
@@ -104,12 +91,13 @@ export function InstallmentsPanel({ reloadKey }: Props) {
                 plans.map(plan => {
                     const finished = plan.next_date === null;
                     const progress = plan.paid_count / plan.installment_count;
+                    const overdue = !finished && plan.next_date! < today;
                     return (
                         <Touchable
                             key={plan.id}
                             style={[styles.planCard, finished && styles.planFinished]}
-                            onPress={() => handleDelete(plan)}
-                            accessibilityHint="Planı silmek için dokunun"
+                            onPress={() => setOpenPlan(plan)}
+                            accessibilityHint="Taksit ödemek veya planı görmek için dokunun"
                         >
                             <View style={styles.planHeader}>
                                 <View style={styles.planTitleBlock}>
@@ -132,16 +120,23 @@ export function InstallmentsPanel({ reloadKey }: Props) {
                             </View>
 
                             {!finished && (
-                                <Text style={styles.planDetail}>
-                                    Sonraki {parseLocalDate(plan.next_date!).toLocaleDateString('tr-TR')} ·{' '}
-                                    {formatMoney(plan.next_amount ?? 0, plan.currency_code)} · kalan{' '}
-                                    {formatMoney(plan.remaining_amount, plan.currency_code)}
-                                </Text>
+                                <View style={styles.planFooter}>
+                                    <Text style={[styles.planDetail, overdue && { color: colors.expense }]}>
+                                        {plan.next_no}. taksit {parseLocalDate(plan.next_date!).toLocaleDateString('tr-TR')}
+                                        {overdue ? ' (gecikti)' : ''} · {formatMoney(plan.next_amount ?? 0, plan.currency_code)}
+                                        {'\n'}kalan {formatMoney(plan.remaining_amount, plan.currency_code)}
+                                    </Text>
+                                    <View style={styles.payChip}>
+                                        <Text style={styles.payChipText}>Öde</Text>
+                                    </View>
+                                </View>
                             )}
                         </Touchable>
                     );
                 })
             )}
+
+            <InstallmentPlanModal plan={openPlan} onClose={() => setOpenPlan(null)} onChanged={load} />
         </ScrollView>
     );
 }
@@ -172,7 +167,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     badgeText: { fontSize: 12, fontWeight: '700' },
     track: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
     fill: { height: '100%', borderRadius: 3 },
-    planDetail: { fontSize: 12, color: colors.textSecondary, marginTop: 8 },
+    planFooter: { flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 8 },
+    planDetail: { flex: 1, fontSize: 12, color: colors.textSecondary, lineHeight: 17 },
+    payChip: { backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' },
+    payChipText: { color: colors.onPrimary, fontWeight: '700', fontSize: 13 },
 
     emptyCard: {
         alignItems: 'center',

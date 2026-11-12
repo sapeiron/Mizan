@@ -207,6 +207,37 @@ const MIGRATIONS: Migration[] = [
         await db.execAsync('CREATE INDEX IF NOT EXISTS idx_transactions_plan ON transactions (installment_plan_id);');
         await addColumnIfMissing(db, 'accounts', 'due_notification_id', 'TEXT');
     },
+
+    // v7 — Installments are paid explicitly ("Taksit Öde", K10). Unpaid
+    // installments live in their own table and only add to the card debt; a
+    // payment creates the expense (on the account the money came from).
+    // Existing plans: installments dated up to today keep their expense
+    // record and count as paid, later ones become unpaid rows.
+    async (db) => {
+        await db.execAsync(`
+            CREATE TABLE IF NOT EXISTS installments (
+                id TEXT PRIMARY KEY NOT NULL,
+                plan_id TEXT NOT NULL,
+                installment_no INTEGER NOT NULL,
+                due_date TEXT NOT NULL,
+                amount REAL NOT NULL CHECK (amount > 0),
+                paid_at TEXT,
+                transaction_id TEXT,
+                FOREIGN KEY (plan_id) REFERENCES installment_plans (id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_installments_plan ON installments (plan_id);
+
+            INSERT INTO installments (id, plan_id, installment_no, due_date, amount, paid_at, transaction_id)
+            SELECT lower(hex(randomblob(16))), t.installment_plan_id, t.installment_no, t.date, t.amount,
+                   CASE WHEN t.date <= date('now', 'localtime') THEN t.date END,
+                   CASE WHEN t.date <= date('now', 'localtime') THEN t.id END
+            FROM transactions t
+            WHERE t.installment_plan_id IS NOT NULL AND t.deleted_at IS NULL;
+
+            DELETE FROM transactions
+            WHERE installment_plan_id IS NOT NULL AND date > date('now', 'localtime');
+        `);
+    },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

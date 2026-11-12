@@ -6,7 +6,8 @@ import { Account, CreateAccountDTO } from '../../transactions/types';
 
 const TABLE_NAME = 'accounts';
 
-// Balance is derived from the opening balance and every movement on the account
+// Balance is derived from the opening balance and every movement on the account;
+// a card also owes its unpaid installments (paying one moves it to an expense)
 const BALANCE_SQL = `
     a.opening_balance
     + COALESCE((SELECT SUM(CASE WHEN t.type = 'INCOME' THEN t.amount ELSE -t.amount END)
@@ -17,6 +18,9 @@ const BALANCE_SQL = `
                 FROM transfers tr WHERE tr.from_account_id = a.id AND tr.deleted_at IS NULL), 0)
     - COALESCE((SELECT SUM(CASE WHEN it.side = 'BUY' THEN it.quantity * it.unit_price ELSE -it.quantity * it.unit_price END)
                 FROM investment_transactions it WHERE it.account_id = a.id AND it.deleted_at IS NULL), 0)
+    - COALESCE((SELECT SUM(i.amount)
+                FROM installments i JOIN installment_plans p ON p.id = i.plan_id
+                WHERE p.account_id = a.id AND p.deleted_at IS NULL AND i.paid_at IS NULL), 0)
 `;
 
 const withRoundedBalance = (account: Account): Account => ({

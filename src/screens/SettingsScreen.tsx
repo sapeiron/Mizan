@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, ScrollView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
+import { useProfiles } from '../core/profile/ProfileContext';
+import { ProfileAvatar, ProfileSwitcher } from '../components/ProfileSwitcher';
 import { AppAlert } from '../components/AppDialog';
 import { SegmentedControl, SegmentOption } from '../components/SegmentedControl';
 import { clearAllData } from '../core/database/db';
@@ -20,6 +22,7 @@ export default function SettingsScreen() {
     const navigation = useNavigation<any>();
     const [loading, setLoading] = useState(false);
     const { themeMode, setThemeMode, colors } = useTheme();
+    const { profiles, active } = useProfiles();
 
     const goToDashboard = () => {
         navigation.reset({
@@ -31,7 +34,7 @@ export default function SettingsScreen() {
     const handleReset = () => {
         AppAlert.alert(
             'Tüm veriler silinecek',
-            'Bu işlem geri alınamaz. İşlemler, borçlar ve kategoriler dahil her şey silinecek. Emin misiniz?',
+            `Bu işlem geri alınamaz. "${active.name}" profilindeki işlemler, hesaplar, borçlar ve kategoriler dahil her şey silinecek. Diğer profiller etkilenmez. Emin misiniz?`,
             [
                 {
                     text: 'İptal',
@@ -137,6 +140,24 @@ export default function SettingsScreen() {
             </View>
 
             <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Profil</Text>
+
+                <Pressable
+                    onPress={() => ProfileSwitcher.open()}
+                    android_ripple={{ color: colors.surfaceMuted }}
+                    style={({ pressed }) => [styles.card, styles.linkRow, pressed && Platform.OS === 'ios' && styles.pressed]}
+                    accessibilityRole="button"
+                >
+                    <ProfileAvatar name={active.name} index={profiles.findIndex(p => p.id === active.id)} size={32} />
+                    <View style={styles.linkTextBlock}>
+                        <Text style={styles.linkText}>{active.name}</Text>
+                        <Text style={styles.linkHint}>Profil değiştir, ekle veya yönet</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+                </Pressable>
+            </View>
+
+            <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Kategoriler</Text>
 
                 <Pressable
@@ -172,7 +193,7 @@ export default function SettingsScreen() {
 
                 <View style={[styles.card, { marginTop: 20 }]}>
                     <Text style={styles.infoText}>
-                        Bu işlem uygulamadaki tüm girdiğiniz verileri silecek ve uygulamayı ilk haline döndürecektir.
+                        Bu işlem bu profildeki tüm verileri silecek ve profili ilk haline döndürecektir.
                     </Text>
 
                     <Pressable
@@ -267,6 +288,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         gap: 12,
         paddingVertical: 16,
         overflow: 'hidden',
+    },
+    linkTextBlock: {
+        flex: 1,
+    },
+    linkHint: {
+        fontSize: 12,
+        color: colors.textTertiary,
+        marginTop: 2,
     },
     linkText: {
         flex: 1,

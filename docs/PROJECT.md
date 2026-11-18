@@ -39,6 +39,7 @@ Dağıtım (K9): APK, `npx eas-cli build -p android --profile preview` (EAS bulu
 Güncelleme (K11, EAS Update, `expo-updates`): `runtimeVersion.policy = appVersion`, kanal `preview` (APK) / `production`.
 - **Yalnız JS/TS değişikliği** (ekranlar, servisler, migration'lar): `version` DEĞİŞMEZ, commit, sonra `npx eas-cli update --channel preview --platform android --message "..."`. Telefonlar açılışta indirir, sonraki açılışta uygular.
 - **Native değişiklik** (yeni native paket, izin, ikon/splash, app.json plugin): `version` artırılır (runtime değişir), commit, `npx eas-cli build -p android --profile preview`, yeni APK paylaşılır (silmeden üzerine kurulur).
+- **Migration içeren güncelleme geri alınmaz** (`eas update:rollback` / eski güncellemeyi yeniden yayınlama yok): eski kod daha yeni şema sürümünü görünce açılmaz ("Veritabanı sürümü ... yeni"). Hata olursa düzeltip yeni güncelleme yayınlanır.
 - `version` artırılıp APK alınmazsa OTA güncellemeler eski APK'lara ulaşmaz (runtime farklı).
 
 ## Dosya haritası
@@ -59,6 +60,9 @@ src/
   core/utils/pickDateTime.ts  pickDateTimeAndroid (Android'de datetime modu yok: tarih + saat diyaloğu)
   components/
     Touchable.tsx             Pressable + basılıyken opaklık; TouchableOpacity yerine her yerde (TD-04)
+    Calculator.tsx            CalculatorHost + Calculator.open({ initial, onUse }) — alttan açılan hesap makinesi; mantık core/utils/calc.ts (saf, eval yok)
+    HeaderActions.tsx         Tüm sekme başlıklarının sağı: hesap makinesi + aktif profil avatarı
+    ProfileSwitcher.tsx       ProfileSwitcherHost + ProfileSwitcher.open(), ProfileAvatar — profil geçiş/ekle/yeniden adlandır/sil
     SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)
     AppDialog.tsx             AppDialogHost + AppAlert.alert (Alert.alert yerine, temalı)
     CategoryPicker.tsx        Kategori ikon ızgarası (4'lü)
@@ -83,9 +87,10 @@ src/
     components/InstallmentsPanel.tsx Borçlar > Taksitler sekmesi içeriği (bu ay ödenecek, planlar, dokun = plan ekranı)
     components/InstallmentPlanModal.tsx Plan ekranı: Taksit Öde (sonraki N taksit, kaynak hesap), taksit listesi (dokun = ödemeyi geri al), planı sil
     components/CategoryForm.tsx     Kategori ekle/düzenle (ad, renk, simge), arşivle/geri al
+    components/CardPaymentModal.tsx Ekstreyi Öde: kart seç, kaynak hesap, ay sonuna kadarki tüm ödenmemişleri öde
     components/DebtHistoryModal.tsx Borç geçmişi: toplam/ödenen/kalan, ödemeler (dokun = geri al), kapanmışı sil
     services/InstallmentService.ts  createPlan (paid_count, next_due_date), payInstallments, revertPayment, getInstallments, deletePlan, getPlans, getMonthlyTotals
-    installmentCalc.ts              Saf: addMonthsClamped, splitInstallments, nextDueDate
+    installmentCalc.ts              Saf: addMonthsClamped, splitInstallments, nextDueDate, statementDueDate
     services/TransactionService.ts  getMonthlyTransactions (gelir+gider, kategori join)
     options.ts                CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS
     types/index.ts            Transaction, Debt, DTO'lar, CurrencyCode, GoldType
@@ -126,7 +131,11 @@ SQLite tuzağı: `UNION ALL` sorgusunda `ORDER BY` yalnız takma adlı (`AS`) so
 - **debts**: `id`, `contact_name`, `amount`, `remaining_amount`, `currency_code` FK, `gold_type`, `type` (OWE|RECEIVABLE), `due_date`, `reminder_date`, `notification_id`, `note`, `is_settled`, `settled_at`, zaman damgaları
   - Ayrı ödeme tablosu yok; ödemeler `transactions` içinde `debt_id` ile tutulur (v3'ten itibaren).
 
-**Şema sürümü: v7** (`PRAGMA user_version`). v1 taban şema; v2 kategori ikon düzeltmesi; v3 `transactions.debt_id` + `cat_debt_collection`; v4 `accounts`, `transfers`, `transactions.account_id`; v5 `investment_transactions`, `rates`; v6 `installment_plans`, `transactions.installment_plan_id/installment_no`, `accounts.due_notification_id`; v7 `installments` (+ eski plan giderlerinin dönüşümü).
+**Şema sürümü: v8** (`PRAGMA user_version`). v1 taban şema; v2 kategori ikon düzeltmesi; v3 `transactions.debt_id` + `cat_debt_collection`; v4 `accounts`, `transfers`, `transactions.account_id`; v5 `investment_transactions`, `rates`; v6 `installment_plans`, `transactions.installment_plan_id/installment_no`, `accounts.due_notification_id`; v7 `installments` (+ eski plan giderlerinin dönüşümü); v8 `installment_plans` yeniden kuruldu: `installment_count` 1–36 (1 = kartla tek çekim), `purchase_date` (taksitler geçici tabloya alınıp geri konur; FK'ler açık kalır).
+
+Profiller (K13): `core/profile/profiles.ts` (AsyncStorage `PROFILES`: liste + aktif), her profil ayrı SQLite dosyası (`databaseName`: ilk profil `mizan.db` = eski veri, diğerleri `mizan-<id>.db`). `db.selectDatabase(name)` + `initDatabase()`; bağlantılar açık kalır. `ProfileContext` (açılış, `switchTo`, `add`, `rename`, `remove` = dosyayı siler), `App.tsx` navigasyonu `key={active.id}` ile yeniden kurar. Bildirimler `profileId` taşır (dokununca o profile geçer), birden fazla profilde başlıkta profil adı; `NotificationService.cancelProfile` yalnız o profilin hatırlatmalarını iptal eder (veri silme/içe aktarma). Yedek ve "Tüm Verileri Sil" aktif profile uygulanır. Tema genel.
+
+Kart harcamaları (K12): kredi kartıyla yeni gider = plan (tek çekim 1 taksit, taksitli N). İlk vade `installmentCalc.statementDueDate(alışveriş, hesap kesim, son ödeme)`: hesap kesimden sonra = sonraki ekstre; son ödeme günü hesap kesimden küçükse ertesi ay. Borçlar > **Kart** sekmesi: bu ay sonuna kadar ödenecek (gecikmiş dahil), **Ekstreyi Öde** (`CardPaymentModal`, `InstallmentService.payDue(kart, ayın son günü)`), açık planlar, "Ödenenler" katlanır.
 
 Taksitler (K10, K8'in yerine): `createPlan` plan + N `installments` satırı yazar (gider yok). Ödenmemiş taksitler yalnız kart bakiyesine girer (`BALANCE_SQL` son terimi). "Taksit Öde" (`payInstallments`) sonraki N taksit için bugünün tarihli GİDER yazar (kaynak: aynı para birimli banka/nakit hesabı veya hesapsız; `installment_plan_id/no` dolu), taksiti `paid_at`/`transaction_id` ile kapatır -> kart borcu düşer. Geri alma: `revertPayment` (İşlemler'de taksit kaydını silmek de bunu çağırır). Girişte "önceden ödenmiş" taksitler gider/borç oluşturmaz. Tarihler sıradaki ödenmemiş taksitten sayılır (`next_due_date`); form kartın son ödeme gününü önerir. Plan silme = plan + ödeme giderleri soft-delete. Eski yedekler (installments yok) içe aktarılırken v7 ile aynı dönüşüm uygulanır. Kart son ödeme hatırlatması `AccountService.syncDueReminder` (MONTHLY, due_day−1 günü 10:00).
 

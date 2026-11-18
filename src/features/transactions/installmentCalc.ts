@@ -34,3 +34,19 @@ export const nextDueDate = (today: string, dueDay: number): string => {
     const thisMonth = addMonthsClamped(base, 0);
     return thisMonth >= today ? thisMonth : addMonthsClamped(base, 1);
 };
+
+/**
+ * Due date of the card statement a purchase (YYYY-MM-DD) falls into.
+ * Purchases after the statement day roll over to the next statement; the
+ * due day is in the statement's month when it comes after the statement
+ * day, otherwise in the month after. Without a statement day only the due
+ * day is used; without both, the purchase date itself.
+ */
+export const statementDueDate = (purchase: string, statementDay: number | null, dueDay: number | null): string => {
+    if (!statementDay) return dueDay ? nextDueDate(purchase, dueDay) : purchase;
+    const [y, m] = purchase.split('-').map(Number);
+    const statementThisMonth = addMonthsClamped(`${y}-${pad(m)}-${pad(statementDay)}`, 0);
+    const statementOffset = purchase <= statementThisMonth ? 0 : 1;
+    if (!dueDay) return addMonthsClamped(`${y}-${pad(m)}-${pad(statementDay)}`, statementOffset);
+    return addMonthsClamped(`${y}-${pad(m)}-${pad(dueDay)}`, statementOffset + (dueDay > statementDay ? 0 : 1));
+};

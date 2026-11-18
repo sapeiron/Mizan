@@ -6,6 +6,52 @@ import { addMonthsClamped, splitInstallments } from '../installmentCalc';
 
 const TABLE_NAME = 'installment_plans';
 
+interface UnpaidRow {
+    id: string;
+    plan_id: string;
+    installment_no: number;
+    amount: number;
+    description: string;
+    category_id: string;
+    currency_code: string;
+}
+
+// Unpaid installments of active plans with what their expense needs
+const UNPAID_ROWS_SQL = `
+    SELECT i.id, i.plan_id, i.installment_no, i.amount, p.description, p.category_id, a.currency_code
+    FROM installments i
+    JOIN installment_plans p ON p.id = i.plan_id
+    JOIN accounts a ON a.id = p.account_id
+    WHERE p.deleted_at IS NULL AND i.paid_at IS NULL`;
+
+/** Turns unpaid installments into expenses on the paying account, in one transaction. */
+const payRows = async (rows: UnpaidRow[], accountId: string | null, date: string) => {
+    const db = getDB();
+    if (accountId) {
+        const source = await db.getFirstAsync<{ type: string; currency_code: string }>(
+            'SELECT type, currency_code FROM accounts WHERE id = ?',
+            [accountId]
+        );
+        if (!source || source.type === 'CREDIT_CARD' || rows.some(r => r.currency_code !== source.currency_code)) {
+            throw new Error('Kart borcu, kartla aynı para biriminde bir banka veya nakit hesabından ödenebilir.');
+        }
+    }
+    await db.withTransactionAsync(async () => {
+        for (const row of rows) {
+            const transactionId = Crypto.randomUUID();
+            await db.runAsync(
+                `
+        INSERT INTO transactions
+          (id, amount, currency_code, gold_type, category_id, note, date, type, account_id, installment_plan_id, installment_no)
+        VALUES (?, ?, ?, NULL, ?, ?, ?, 'EXPENSE', ?, ?, ?)
+        `,
+                [transactionId, row.amount, row.currency_code, row.category_id, row.description, date, accountId, row.plan_id, row.installment_no]
+            );
+            await db.runAsync('UPDATE installments SET paid_at = ?, transaction_id = ? WHERE id = ?', [date, transactionId, row.id]);
+        }
+    });
+};
+
 /**
  * Card installment plans (K10). A plan and its installments are created
  * unpaid: they raise the card debt (see BALANCE_SQL) but are not expenses.
@@ -16,8 +62,9 @@ export const InstallmentService = {
     createPlan: async (data: CreateInstallmentPlanDTO): Promise<string> => {
         const db = getDB();
 
-        if (!Number.isInteger(data.installment_count) || data.installment_count < 2 || data.installment_count > 36) {
-            throw new Error('Taksit sayısı 2 ile 36 arasında olmalıdır.');
+        // 1 = single (one-shot) card purchase (K12)
+        if (!Number.isInteger(data.installment_count) || data.installment_count < 1 || data.installment_count > 36) {
+            throw new Error('Taksit sayısı 1 ile 36 arasında olmalıdır.');
         }
         if (data.total_amount <= 0) {
             throw new Error('Tutar sıfırdan büyük olmalıdır.');
@@ -39,10 +86,10 @@ export const InstallmentService = {
         await db.withTransactionAsync(async () => {
             await db.runAsync(
                 `
-        INSERT INTO ${TABLE_NAME} (id, account_id, description, category_id, total_amount, installment_count, first_date)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO ${TABLE_NAME} (id, account_id, description, category_id, total_amount, installment_count, first_date, purchase_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `,
-                [planId, data.account_id, data.description, data.category_id, data.total_amount, data.installment_count, dueDate(0)]
+                [planId, data.account_id, data.description, data.category_id, data.total_amount, data.installment_count, dueDate(0), data.purchase_date ?? null]
             );
 
             for (let i = 0; i < data.installment_count; i++) {
@@ -95,53 +142,51 @@ export const InstallmentService = {
     },
 
     /**
-     * Pays the next `count` unpaid installments: one expense per installment,
-     * dated `date`, on `accountId` (null = untracked cash). The card debt
-     * drops because the installments are no longer unpaid.
+     * Pays the next `count` unpaid installments of a plan: one expense per
+     * installment, dated `date`, on `accountId` (null = untracked cash). The
+     * card debt drops because the installments are no longer unpaid.
      */
     payInstallments: async (planId: string, count: number, accountId: string | null, date: string): Promise<void> => {
-        const db = getDB();
-        const plan = await db.getFirstAsync<{ description: string; category_id: string; currency_code: string }>(
-            `SELECT p.description, p.category_id, a.currency_code
-             FROM ${TABLE_NAME} p JOIN accounts a ON a.id = p.account_id
-             WHERE p.id = ? AND p.deleted_at IS NULL`,
-            [planId]
-        );
-        if (!plan) {
-            throw new Error('Plan bulunamadı.');
-        }
-        if (accountId) {
-            const source = await db.getFirstAsync<{ type: string; currency_code: string }>(
-                'SELECT type, currency_code FROM accounts WHERE id = ?',
-                [accountId]
-            );
-            if (!source || source.type === 'CREDIT_CARD' || source.currency_code !== plan.currency_code) {
-                throw new Error('Taksit, kartla aynı para biriminde bir banka veya nakit hesabından ödenebilir.');
-            }
-        }
-
-        const unpaid = await db.getAllAsync<{ id: string; installment_no: number; amount: number }>(
-            'SELECT id, installment_no, amount FROM installments WHERE plan_id = ? AND paid_at IS NULL ORDER BY installment_no LIMIT ?',
+        const rows = await getDB().getAllAsync<UnpaidRow>(
+            `${UNPAID_ROWS_SQL} AND i.plan_id = ? ORDER BY i.installment_no LIMIT ?`,
             [planId, count]
         );
-        if (count < 1 || unpaid.length < count) {
+        if (count < 1 || rows.length < count) {
             throw new Error('Ödenecek bu kadar taksit yok.');
         }
+        await payRows(rows, accountId, date);
+    },
 
-        await db.withTransactionAsync(async () => {
-            for (const inst of unpaid) {
-                const transactionId = Crypto.randomUUID();
-                await db.runAsync(
-                    `
-          INSERT INTO transactions
-            (id, amount, currency_code, gold_type, category_id, note, date, type, account_id, installment_plan_id, installment_no)
-          VALUES (?, ?, ?, NULL, ?, ?, ?, 'EXPENSE', ?, ?, ?)
-          `,
-                    [transactionId, inst.amount, plan.currency_code, plan.category_id, plan.description, date, accountId, planId, inst.installment_no]
-                );
-                await db.runAsync('UPDATE installments SET paid_at = ?, transaction_id = ? WHERE id = ?', [date, transactionId, inst.id]);
-            }
-        });
+    /**
+     * Pays every unpaid installment of a card due on or before `upTo`
+     * (the statement: single purchases and installments together).
+     */
+    payDue: async (cardId: string, upTo: string, accountId: string | null, date: string): Promise<number> => {
+        const rows = await getDB().getAllAsync<UnpaidRow>(
+            `${UNPAID_ROWS_SQL} AND p.account_id = ? AND i.due_date <= ? ORDER BY i.due_date, i.installment_no`,
+            [cardId, upTo]
+        );
+        if (rows.length === 0) {
+            throw new Error('Bu tarihe kadar ödenecek kart borcu yok.');
+        }
+        await payRows(rows, accountId, date);
+        return rows.length;
+    },
+
+    /** Unpaid installments due on or before `upTo`, summed per card. */
+    getDueByCard: async (upTo: string): Promise<{ account_id: string; account_name: string; currency_code: string; total: number; count: number }[]> => {
+        return getDB().getAllAsync(
+            `
+      SELECT p.account_id, a.name AS account_name, a.currency_code, SUM(i.amount) AS total, COUNT(*) AS count
+      FROM installments i
+      JOIN ${TABLE_NAME} p ON p.id = i.plan_id
+      JOIN accounts a ON a.id = p.account_id
+      WHERE p.deleted_at IS NULL AND i.paid_at IS NULL AND i.due_date <= ?
+      GROUP BY p.account_id
+      ORDER BY a.rowid
+      `,
+            [upTo]
+        );
     },
 
     /** Undoes one "Taksit Öde": deletes its expense and marks the installment unpaid again. */
@@ -171,7 +216,7 @@ export const InstallmentService = {
         const rows = await db.getAllAsync<InstallmentPlanSummary>(
             `
       SELECT p.id, p.account_id, a.name AS account_name, a.currency_code, p.description, p.category_id,
-             p.total_amount, p.installment_count, p.first_date,
+             p.total_amount, p.installment_count, p.first_date, p.purchase_date,
              (SELECT COUNT(*) FROM installments i WHERE i.plan_id = p.id AND i.paid_at IS NOT NULL) AS paid_count,
              COALESCE((SELECT SUM(i.amount) FROM installments i WHERE i.plan_id = p.id AND i.paid_at IS NULL), 0) AS remaining_amount,
              n.due_date AS next_date, n.installment_no AS next_no, n.amount AS next_amount

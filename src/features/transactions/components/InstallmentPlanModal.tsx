@@ -123,6 +123,7 @@ export function InstallmentPlanModal({ plan, onClose, onChanged }: Props) {
     };
 
     const styles = createStyles(colors);
+    const single = plan?.installment_count === 1;
     const range =
         selected.length === 0
             ? ''
@@ -149,7 +150,7 @@ export function InstallmentPlanModal({ plan, onClose, onChanged }: Props) {
 
                         {unpaid.length > 0 ? (
                             <View style={styles.payCard}>
-                                <Text style={styles.sectionTitle}>Taksit Öde</Text>
+                                <Text style={styles.sectionTitle}>{single ? 'Öde' : 'Taksit Öde'}</Text>
 
                                 <View style={styles.stepperRow}>
                                     <Pressable
@@ -195,7 +196,7 @@ export function InstallmentPlanModal({ plan, onClose, onChanged }: Props) {
                                         <ActivityIndicator color={colors.onPrimary} />
                                     ) : (
                                         <Text style={styles.payButtonText}>
-                                            {selected.length > 1 ? `${selected.length} Taksit Öde` : 'Taksiti Öde'} · {money(selectedTotal)}
+                                            {single ? 'Öde' : selected.length > 1 ? `${selected.length} Taksit Öde` : 'Taksiti Öde'} · {money(selectedTotal)}
                                         </Text>
                                     )}
                                 </Pressable>
@@ -207,7 +208,7 @@ export function InstallmentPlanModal({ plan, onClose, onChanged }: Props) {
                             </View>
                         )}
 
-                        <Text style={[styles.sectionTitle, styles.listTitle]}>Taksitler</Text>
+                        <Text style={[styles.sectionTitle, styles.listTitle]}>{single ? 'Ödeme' : 'Taksitler'}</Text>
                         <View style={styles.listCard}>
                             {installments.map((inst, index) => {
                                 const paid = inst.paid_at !== null;

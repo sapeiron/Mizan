@@ -2,6 +2,14 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-11-18 — Hesap makinesi, kart ekstresi (K12), profiller (K13)
+
+- **Neden (kullanıcı):** (1) uygulama içi pratik hesap makinesi; (2) birincil/ikincil gibi ayrı profiller; (3) hesap kesimden sonra yapılan kart harcaması sonraki ay ödenecek görünsün. Sorulan iki karar: profiller tamamen ayrı veri; tek çekim kart harcaması taksit gibi "Öde" ile gider.
+- **Hesap makinesi:** `core/utils/calc.ts` (saf: `pressKey`, `evaluate` × ÷ önceliği, `%`, virgül, sıfıra bölme null, `toExpression`), `components/Calculator.tsx` (alttan açılır, `Calculator.open`), `HeaderActions` (tüm sekme başlıkları), `TransactionForm` tutar alanında hesap makinesi düğmesi ("Tutara Aktar"). `App.tsx` artık `SafeAreaProvider` ile sarılı.
+- **Kart ekstresi:** Migration **v8** (`installment_plans` yeniden kuruldu: sayı 1–36, `purchase_date`). `installmentCalc.statementDueDate`; `InstallmentService` `payDue`, `getDueByCard`, ortak `payRows` (kaynak hesap kontrolü tek yerde), `createPlan` 1 taksite izin, `purchase_date`. `TransactionForm`: kartla tek çekim de plan; tarih alanı = alışveriş tarihi (eski plan + ödenmiş taksitte "N. Taksit Tarihi"), altında "Hesap kesim günü 15: bu harcama 25.12.2026 tarihinde ödenecek". Borçlar sekmesi "Taksitler" -> **Kart**: "Bu ay ödenecek kart borcu", **Ekstreyi Öde** (`CardPaymentModal`), tek çekim satırları, "Ödenenler" katlanır. İşlemler'de "Kart ödemesi" etiketi. Yedek `purchase_date` içerir.
+- **Profiller:** `core/profile/profiles.ts`, `ProfileContext.tsx`, `components/ProfileSwitcher.tsx`; `db.ts` `selectDatabase`/`deleteDatabaseFile`; `App.tsx` `ProfileProvider` + `AppContent` (bildirimden profile geçiş). `NotificationService` `profileId` + profil adı; `cancelAll` -> `cancelProfile`. Ayarlar > Profil; veri silme metni profile özel.
+- **Doğrulama:** `tsc` temiz. Node: hesap makinesi 12 senaryo; `statementDueDate` 12 senaryo (kesim 15/son 25, kesim 28/son 7, ay sonu 31, yalnız son ödeme, hiçbiri); v8 migration (sürüm 8, taksitler korundu, `foreign_key_check` temiz, 1 taksit kabul, 0 ret, FK hâlâ zorunlu, `purchase_date`). Cihaz testi kullanıcıda. Yalnız JS: `eas update` ile yayınlanabilir.
+
 ## 2026-11-12 — Serbest taksit sayısı
 
 - **Neden (kullanıcı):** Taksit sayısı yalnız 2/3/4/6/9/12'den seçilebiliyordu; 24 vb. girilmek istendi.

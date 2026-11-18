@@ -216,8 +216,8 @@ export const BackupService = {
 
                 for (const p of data.installmentPlans) {
                     await db.runAsync(
-                        `INSERT INTO installment_plans (id, account_id, description, category_id, total_amount, installment_count, first_date, created_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [p.id, p.account_id, p.description, p.category_id, p.total_amount, p.installment_count, p.first_date, p.created_at ?? null, p.deleted_at ?? null]
+                        `INSERT INTO installment_plans (id, account_id, description, category_id, total_amount, installment_count, first_date, purchase_date, created_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [p.id, p.account_id, p.description, p.category_id, p.total_amount, p.installment_count, p.first_date, p.purchase_date ?? null, p.created_at ?? null, p.deleted_at ?? null]
                     );
                 }
 
@@ -255,7 +255,7 @@ export const BackupService = {
 
         // Old reminders belong to the replaced data, and imported
         // notification ids are not valid on this device.
-        await NotificationService.cancelAll();
+        await NotificationService.cancelProfile();
         await rescheduleReminders();
         await AccountService.rescheduleDueReminders();
         return true;

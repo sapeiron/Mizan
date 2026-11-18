@@ -89,6 +89,11 @@ Hedef: tüm ekranlar `DESIGN_SYSTEM.md`'ye uyar, koyu tema her yerde çalışır
 - [x] Taksit gideri yalnız "Taksit Öde" ile oluşur; birden fazla taksit önceden ödenebilir; ödeme geri alınabilir
 - [x] Girişte "Daha önce ödenmiş taksit" ve kartın son ödeme gününe göre taksit tarihi
 
+## Hesap makinesi, kart ekstresi, profiller ✅ (2026-11-18, cihaz testi kullanıcıda)
+- [x] Hesap makinesi: tüm sekme başlıkları + gelir/gider tutar alanı ("Tutara Aktar")
+- [x] Migration v8; kartla tek çekim = 1 taksitlik plan; ekstre tarihine göre vade; Kart sekmesi, Ekstreyi Öde
+- [x] Profiller: ayrı veritabanı, başlıkta avatar ile geçiş, Ayarlar > Profil, bildirimler profile bağlı
+
 ## Yayın hazırlığı (2026-10-30, kullanıcı kararı: APK ile dağıtım)
 - [x] Kalan işler: kategori yönetimi, yedek güvenliği (BUG-11), borç geçmişi (FEAT-06), BUG-22, TD-01/04/10, BUG-12
 - [x] `eas.json` `preview`: APK (`buildType: apk`), `autoIncrement` (versionCode EAS'ta, `appVersionSource: remote`); Ayarlar sürümü `expo-constants`'tan
@@ -112,6 +117,8 @@ Bottom tab en fazla 5 sekme. Yeni bölümlerle önerilen yapı (Faz 2–4 arası
 - **K5 (2026-10-27)** Navigasyon: `Özet · İşlemler · Varlıklar · Borçlar · Ayarlar`. Gelir ve Gider tek "İşlemler" sekmesinde (üstte Gelir/Gider seçici, birleşik liste, + ile ekle). "Varlıklar" = hesaplar + yatırımlar.
 - **K6 (2026-10-27)** Para `REAL` kalır; hesaplamalardan sonra yuvarlama (para 2 hane, gram altın 3 hane) (TD-03).
 - **K8 (2026-10-28)** Taksit modeli: plan oluşturulurken N adet tarihli gider işlemi üretilir (tutar ToplamN'e bölünür, kuruş farkı son taksitte; tarih = ilk taksit + i ay, ay sonuna kırpılır). Böylece aylık rapor o ayın taksitini, kart bakiyesi borcun tamamını (limit blokesi) gösterir. "Ödenmiş" = tarihi bugün veya öncesi.
+- **K13 (2026-11-18, kullanıcı kararı)** Profiller tamamen ayrı veri (her profil ayrı veritabanı dosyası), sosyal uygulamalardaki hesap değiştirme gibi; mevcut veri "Birincil" profil.
+- **K12 (2026-11-18, kullanıcı kararı)** Kartla tek çekim harcama da taksit gibi: 1 taksitlik plan, hesap kesim/son ödeme gününe göre ekstresinin vadesinde ödenecek görünür, "Öde"/"Ekstreyi Öde" ile gider olur. Taksitlerin ilk vadesi de ekstreye göre hesaplanır.
 - **K11 (2026-11-12, kullanıcı kararı)** Uzaktan güncelleme: `expo-updates` + EAS Update, `runtimeVersion: appVersion`; JS değişiklikleri `eas update` ile, native değişiklikler yeni APK ile (bkz. PROJECT Dağıtım). İlk OTA destekli APK: 1.0.1.
 - **K10 (2026-11-12, kullanıcı kararı, K8'in yerine)** Taksit gideri ödendiğinde oluşur: plan taksitleri ödenmemiş olarak tutar (kart borcuna dahil, gider değil); "Taksit Öde" seçilen hesaptan bugünün tarihli gider yazar ve kart borcunu düşürür. Kart ekstresi transferle ödenirken taksit tutarı transfere dahil edilmez (formlarda uyarı). Varsayım (kullanıcı yanıtlamadı): kart borcu ödenmemiş tüm taksitleri içerir.
 - **K9 (2026-10-30)** Dağıtım: arkadaşlara APK (EAS `preview` profili), Play Store yok. Paket adı `com.shambaiia.Mizan` kalır. Font değişmez (Q5 kapandı: sistem fontu).

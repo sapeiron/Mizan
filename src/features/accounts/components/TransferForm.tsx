@@ -137,7 +137,7 @@ export function TransferForm({ visible, accounts, initialFromId, onClose, onSave
                     {to?.type === 'CREDIT_CARD' && (
                         <Text style={styles.hint}>
                             Kart borcu ödemesi · güncel borç {formatMoney(Math.max(0, -to.balance), to.currency_code)}.
-                            Taksitleri Borçlar &gt; Taksitler'den "Taksit Öde" ile ödeyin; ekstredeki taksit tutarını bu transfere dahil etmeyin.
+                            Kart harcamalarını ve taksitleri Borçlar &gt; Kart'tan "Ekstreyi Öde" ile ödeyin; o tutarı bu transfere dahil etmeyin.
                         </Text>
                     )}
 

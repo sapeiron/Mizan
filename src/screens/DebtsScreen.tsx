@@ -415,7 +415,7 @@ export default function DebtsScreen() {
                     style={[styles.tab, activeTab === 'INSTALLMENTS' && { borderBottomColor: colors.primary }]}
                     onPress={() => setActiveTab('INSTALLMENTS')}
                 >
-                    <Text style={[styles.tabText, activeTab === 'INSTALLMENTS' && styles.activeTabText]}>Taksitler</Text>
+                    <Text style={[styles.tabText, activeTab === 'INSTALLMENTS' && styles.activeTabText]}>Kart</Text>
                 </Touchable>
             </View>
 
@@ -447,7 +447,7 @@ export default function DebtsScreen() {
             <Touchable
                 style={styles.fab}
                 onPress={activeTab === 'INSTALLMENTS' ? () => setInstallmentFormVisible(true) : openAddModal}
-                accessibilityLabel={activeTab === 'INSTALLMENTS' ? 'Taksitli alışveriş ekle' : 'Kayıt ekle'}
+                accessibilityLabel={activeTab === 'INSTALLMENTS' ? 'Kart harcaması ekle' : 'Kayıt ekle'}
             >
                 <Text style={styles.fabText}>+</Text>
             </Touchable>

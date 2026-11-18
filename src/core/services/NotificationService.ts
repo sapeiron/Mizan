@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import * as Device from 'expo-device';
+import { DEFAULT_PROFILE, ProfileStore } from '../profile/profiles';
 
 // Configure how notifications behave when the app is in foreground
 Notifications.setNotificationHandler({
@@ -12,6 +13,19 @@ Notifications.setNotificationHandler({
         shouldShowList: true,
     }),
 });
+
+/**
+ * Tags a reminder with the profile it belongs to (tapping it switches
+ * there) and, once there are several profiles, names the profile in the title.
+ */
+const profileContent = (title: string, data: Record<string, any>) => {
+    const { profiles } = ProfileStore.get();
+    const profile = ProfileStore.active();
+    return {
+        title: profiles.length > 1 ? `${title} · ${profile.name}` : title,
+        data: { ...data, profileId: profile.id },
+    };
+};
 
 export const NotificationService = {
     /**
@@ -68,9 +82,8 @@ export const NotificationService = {
 
         const id = await Notifications.scheduleNotificationAsync({
             content: {
-                title,
+                ...profileContent(title, data),
                 body,
-                data,
                 sound: true,
             },
             trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
@@ -103,7 +116,7 @@ export const NotificationService = {
         data: Record<string, any> = {}
     ): Promise<string> => {
         return Notifications.scheduleNotificationAsync({
-            content: { title, body, data, sound: true },
+            content: { ...profileContent(title, data), body, sound: true },
             trigger: { type: Notifications.SchedulableTriggerInputTypes.MONTHLY, day, hour, minute },
         });
     },
@@ -122,14 +135,22 @@ export const NotificationService = {
     },
 
     /**
-     * Cancels every scheduled notification. Safe because the app only
-     * schedules its own local reminders.
+     * Cancels the scheduled notifications of one profile (default: the
+     * active one). Other profiles' reminders must keep firing. Reminders
+     * from before profiles existed have no profileId: they belong to the
+     * first profile.
      */
-    cancelAll: async () => {
+    cancelProfile: async (profileId: string = ProfileStore.get().activeId) => {
         try {
-            await Notifications.cancelAllScheduledNotificationsAsync();
+            const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+            for (const n of scheduled) {
+                const owner = (n.content.data as { profileId?: string } | null)?.profileId ?? DEFAULT_PROFILE.id;
+                if (owner === profileId) {
+                    await Notifications.cancelScheduledNotificationAsync(n.identifier);
+                }
+            }
         } catch (error) {
-            console.warn('Failed to cancel all notifications', error);
+            console.warn('Failed to cancel profile notifications', error);
         }
     },
 };

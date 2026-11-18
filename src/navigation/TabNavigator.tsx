@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../core/theme/ThemeContext';
+import { HeaderActions } from '../components/HeaderActions';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import DebtsScreen from '../screens/DebtsScreen';
 import TransactionsScreen from '../screens/TransactionsScreen';
@@ -21,6 +22,8 @@ export const TabNavigator = () => {
                 headerStyle: { backgroundColor: colors.surface },
                 headerTintColor: colors.text,
                 headerShadowVisible: false,
+                // Calculator and profile switcher on every tab
+                headerRight: () => <HeaderActions />,
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.textTertiary,
                 tabBarStyle: {

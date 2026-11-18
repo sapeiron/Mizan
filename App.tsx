@@ -1,13 +1,16 @@
-import React, { useEffect, useState, useRef, ReactNode } from 'react';
+import React, { useEffect, useRef, ReactNode } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { StatusBar } from 'expo-status-bar';
-import { initDatabase } from './src/core/database/db';
 import { NotificationService } from './src/core/services/NotificationService';
 import { ThemeProvider, useTheme } from './src/core/theme/ThemeContext';
 import { AppDialogHost } from './src/components/AppDialog';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { CalculatorHost } from './src/components/Calculator';
+import { ProfileProvider, useProfiles } from './src/core/profile/ProfileContext';
+import { ProfileSwitcherHost } from './src/components/ProfileSwitcher';
 
 export const navigationRef = createNavigationContainerRef<any>();
 
@@ -46,12 +49,16 @@ const ThemedNavigation = ({ children, onReady }: { children: ReactNode; onReady:
   );
 };
 
-export default function App() {
-  const [isDbInitialized, setIsDbInitialized] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+/** Everything that needs the active profile's database. */
+function AppContent() {
+  const { ready, error, active, switchTo } = useProfiles();
   const responseListener = useRef<any>(null);
   // Tab to open once navigation is ready (notification tapped while app was closed/loading)
   const pendingScreen = useRef<string | null>(null);
+  // Profile a tapped reminder belongs to, switched to once the app is ready
+  const pendingProfile = useRef<string | null>(null);
+  const activeId = useRef(active.id);
+  activeId.current = active.id;
 
   const openScreen = (screen: string) => {
     if (navigationRef.isReady()) {
@@ -64,8 +71,12 @@ export default function App() {
   };
 
   const handleNotificationResponse = (response: Notifications.NotificationResponse) => {
-    const data = response.notification.request.content.data as { screen?: string } | undefined;
-    if (data?.screen) {
+    const data = response.notification.request.content.data as { screen?: string; profileId?: string } | undefined;
+    if (data?.profileId && data.profileId !== activeId.current) {
+      // Open the reminder's profile first; navigation remounts, then the screen opens
+      pendingProfile.current = data.profileId;
+      pendingScreen.current = data.screen ?? null;
+    } else if (data?.screen) {
       openScreen(data.screen);
     }
     // Otherwise the same response would be replayed on every cold start
@@ -73,7 +84,7 @@ export default function App() {
   };
 
   const handleNavigationReady = () => {
-    if (pendingScreen.current) {
+    if (pendingScreen.current && !pendingProfile.current) {
       const screen = pendingScreen.current;
       pendingScreen.current = null;
       openScreen(screen);
@@ -81,17 +92,23 @@ export default function App() {
   };
 
   useEffect(() => {
-    const setup = async () => {
-      try {
-        await initDatabase();
-        setIsDbInitialized(true);
-        await NotificationService.setupLocalNotifications();
-      } catch (e: any) {
-        setError(e.message || 'Database initialization failed');
-      }
-    };
+    if (!ready || !pendingProfile.current) return;
+    const id = pendingProfile.current;
+    pendingProfile.current = null;
+    switchTo(id)
+      .then(() => {
+        // Already on that profile (or navigation was ready first): open the screen now
+        if (pendingScreen.current && navigationRef.isReady()) {
+          const screen = pendingScreen.current;
+          pendingScreen.current = null;
+          openScreen(screen);
+        }
+      })
+      .catch(e => console.warn('Failed to open reminder profile', e));
+  }, [ready]);
 
-    setup();
+  useEffect(() => {
+    NotificationService.setupLocalNotifications();
 
     // App opened by tapping a notification (cold start)
     const launchResponse = Notifications.getLastNotificationResponse();
@@ -109,19 +126,29 @@ export default function App() {
     };
   }, []);
 
+  if (error) return <StatusScreen text={`Hata: ${error}`} />;
+  if (!ready) return <StatusScreen text="Mizan hazırlanıyor..." loading />;
+
+  return (
+    // Keyed by profile: switching remounts every screen on the new database
+    <ThemedNavigation key={active.id} onReady={handleNavigationReady}>
+      <RootNavigator />
+    </ThemedNavigation>
+  );
+}
+
+export default function App() {
   return (
     <ThemeProvider>
-      {error ? (
-        <StatusScreen text={`Hata: ${error}`} />
-      ) : !isDbInitialized ? (
-        <StatusScreen text="Mizan hazırlanıyor..." loading />
-      ) : (
+      <SafeAreaProvider>
         <AppDialogHost>
-          <ThemedNavigation onReady={handleNavigationReady}>
-            <RootNavigator />
-          </ThemedNavigation>
+          <ProfileProvider>
+            <AppContent />
+            <CalculatorHost />
+            <ProfileSwitcherHost />
+          </ProfileProvider>
         </AppDialogHost>
-      )}
+      </SafeAreaProvider>
     </ThemeProvider>
   );
 }

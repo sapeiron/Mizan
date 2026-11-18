@@ -9,6 +9,7 @@ import {
     Platform,
     Modal
 } from 'react-native';
+import { Calculator } from '../../../components/Calculator';
 import { Touchable } from '../../../components/Touchable';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,7 +18,7 @@ import { IncomeService } from '../services/IncomeService';
 import { ExpenseService } from '../services/ExpenseService';
 import { CategoryService } from '../services/CategoryService';
 import { InstallmentService } from '../services/InstallmentService';
-import { nextDueDate, splitInstallments } from '../installmentCalc';
+import { splitInstallments, statementDueDate } from '../installmentCalc';
 import { Category, CurrencyCode, GoldType, Transaction, TransactionType } from '../types';
 import { CURRENCY_OPTIONS, GOLD_TYPE_OPTIONS } from '../options';
 import { NotificationService } from '../../../core/services/NotificationService';
@@ -177,9 +178,9 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
         // Only update the date if user confirmed (not cancelled)
         if (event.type === 'set' && selectedDate) {
             if (field === 'TX') {
-                // A record cannot be in the future, but a first installment can
+                // A record or purchase cannot be in the future, but a due date can
                 const today = new Date();
-                setTxDate(!useInstallment && selectedDate > today ? today : selectedDate);
+                setTxDate(!dateIsDue && selectedDate > today ? today : selectedDate);
             } else if (field === 'DUE') {
                 setDueDate(selectedDate);
             } else {
@@ -218,26 +219,37 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
     const useInstallment = canInstall && installment;
     const paidBefore = Number(paidCount) || 0;
     const validCount = parseInstallmentCount(installmentCount);
+    // The date field is the purchase date, except for an older purchase
+    // entered with paid installments: then it is the next unpaid one's due date
+    const dateIsDue = useInstallment && paidBefore > 0;
+    // Card purchases (single or installments) are paid on their statement's due date (K12)
+    const cardDueDate = !canInstall
+        ? null
+        : dateIsDue
+            ? toLocalDateString(txDate)
+            : statementDueDate(toLocalDateString(txDate), selectedAccount!.statement_day, selectedAccount!.due_day);
 
-    // Installments fall on the card's due day: start from the next one
     useEffect(() => {
-        if (useInstallment && selectedAccount?.due_day) {
-            setTxDate(parseLocalDate(nextDueDate(toLocalDateString(new Date()), selectedAccount.due_day)));
-        }
-    }, [useInstallment, selectedAccount?.id]);
+        if (!canInstall) return;
+        const today = toLocalDateString(new Date());
+        setTxDate(parseLocalDate(
+            dateIsDue ? statementDueDate(today, selectedAccount!.statement_day, selectedAccount!.due_day) : today
+        ));
+    }, [dateIsDue, selectedAccount?.id]);
 
-    const saveInstallmentPlan = async (total: number, category: string) => {
+    const saveCardPurchase = async (total: number, category: string, count: number, paid: number) => {
         try {
             setSaving(true);
-            const categoryName = categories.find(c => c.id === category)?.name ?? 'Taksitli alışveriş';
+            const categoryName = categories.find(c => c.id === category)?.name ?? 'Kart harcaması';
             await InstallmentService.createPlan({
                 account_id: accountId!,
                 description: note.trim() || categoryName,
                 category_id: category,
                 total_amount: total,
-                installment_count: validCount!,
-                paid_count: paidBefore,
-                next_due_date: toLocalDateString(txDate),
+                installment_count: count,
+                paid_count: paid,
+                next_due_date: cardDueDate!,
+                purchase_date: dateIsDue ? null : toLocalDateString(txDate),
             });
             onSaved();
         } catch (error: any) {
@@ -259,6 +271,11 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
             return;
         }
 
+        if (canInstall && !useInstallment) {
+            // Single card purchase: a one-installment plan, paid with its statement
+            await saveCardPurchase(value, categoryId, 1, 0);
+            return;
+        }
         if (useInstallment) {
             if (validCount === null) {
                 AppAlert.alert('Geçersiz taksit sayısı', `Taksit sayısı ${MIN_INSTALLMENTS} ile ${MAX_INSTALLMENTS} arasında olmalı.`, undefined, 'warning');
@@ -268,7 +285,7 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                 AppAlert.alert('Geçersiz sayı', 'Ödenmiş taksit sayısı, taksit sayısından küçük olmalı.', undefined, 'warning');
                 return;
             }
-            await saveInstallmentPlan(value, categoryId);
+            await saveCardPurchase(value, categoryId, validCount, paidBefore);
             return;
         }
 
@@ -355,14 +372,28 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                     )}
 
                     <Text style={styles.label}>{useInstallment ? 'Toplam Tutar' : 'Tutar'}</Text>
-                    <TextInput
-                        style={styles.input}
-                        keyboardType="numeric"
-                        value={amount}
-                        onChangeText={setAmount}
-                        placeholder="0"
-                        placeholderTextColor={colors.textTertiary}
-                    />
+                    <View style={styles.amountRow}>
+                        <TextInput
+                            style={[styles.input, styles.amountInput]}
+                            keyboardType="numeric"
+                            value={amount}
+                            onChangeText={setAmount}
+                            placeholder="0"
+                            placeholderTextColor={colors.textTertiary}
+                        />
+                        <Touchable
+                            style={styles.calcButton}
+                            onPress={() =>
+                                Calculator.open({
+                                    initial: parseAmount(amount),
+                                    onUse: value => setAmount(amountToInput(value)),
+                                })
+                            }
+                            accessibilityLabel="Hesap makinesiyle hesapla"
+                        >
+                            <Ionicons name="calculator-outline" size={22} color={colors.primary} />
+                        </Touchable>
+                    </View>
 
                     {accounts.length > 0 && (
                         <>
@@ -388,6 +419,11 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                                 value={installment ? 'INSTALLMENT' : 'SINGLE'}
                                 onChange={value => setInstallment(value === 'INSTALLMENT')}
                             />
+                            {!installment && (
+                                <Text style={styles.hint}>
+                                    Kart borcuna eklenir; Borçlar &gt; Kart'tan ödendiğinde gider olur.
+                                </Text>
+                            )}
                             {installment && (
                                 <>
                                     <Text style={styles.label}>Taksit Sayısı (ay)</Text>
@@ -411,7 +447,7 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                                         {validCount === null && installmentCount.trim() !== ''
                                             ? `Taksit sayısı ${MIN_INSTALLMENTS} ile ${MAX_INSTALLMENTS} arasında olmalı.`
                                             : perInstallment !== null
-                                            ? `Aylık ${formatMoney(perInstallment, currency)} × ${validCount}. Ödenmemiş taksitler kart borcunda görünür; her taksit Borçlar > Taksitler'den "Taksit Öde" ile ödendiğinde gider olur.`
+                                            ? `Aylık ${formatMoney(perInstallment, currency)} × ${validCount}. Ödenmemiş taksitler kart borcunda görünür; her taksit Borçlar > Kart'tan ödendiğinde gider olur.`
                                             : 'Toplam tutarı girin; aylık taksit burada hesaplanır.'}
                                     </Text>
 
@@ -458,7 +494,7 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                     <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} />
 
                     <Text style={styles.label}>
-                        {useInstallment ? (paidBefore > 0 ? `${paidBefore + 1}. Taksit Tarihi` : 'İlk Taksit Tarihi') : 'İşlem Tarihi'}
+                        {dateIsDue ? `${paidBefore + 1}. Taksit Tarihi` : 'İşlem Tarihi'}
                     </Text>
                     <Touchable style={styles.dateButton} onPress={() => setShowTxDatePicker(true)}>
                         <Text style={styles.dateButtonText}>{txDate.toLocaleDateString('tr-TR')}</Text>
@@ -467,13 +503,24 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                         <DateTimePicker
                             value={txDate}
                             mode="date"
-                            maximumDate={useInstallment ? undefined : new Date()}
+                            maximumDate={dateIsDue ? undefined : new Date()}
                             display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                             onChange={(e, d) => handleDateChange(e, d, 'TX')}
                         />
                     )}
+                    {canInstall && !dateIsDue && cardDueDate && (
+                        <Text style={styles.hint}>
+                            {selectedAccount?.statement_day
+                                ? `Hesap kesim günü ${selectedAccount.statement_day}: `
+                                : ''}
+                            {useInstallment ? 'ilk taksit' : 'bu harcama'} {parseLocalDate(cardDueDate).toLocaleDateString('tr-TR')} tarihinde ödenecek.
+                            {!selectedAccount?.statement_day && !selectedAccount?.due_day
+                                ? ' Kartta hesap kesim ve son ödeme günü tanımlayın; ödeme tarihi ona göre hesaplanır.'
+                                : ''}
+                        </Text>
+                    )}
 
-                    {isExpense && !useInstallment && (
+                    {isExpense && !canInstall && (
                         <View style={styles.dateRow}>
                             <View style={styles.dateColumn}>
                                 <Text style={styles.label}>Vade Tarihi</Text>
@@ -602,6 +649,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         marginTop: 16,
         marginBottom: 6,
         color: colors.textSecondary,
+    },
+    amountRow: { flexDirection: 'row', gap: 8 },
+    amountInput: { flex: 1 },
+    calcButton: {
+        width: 50,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surface,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     input: {
         borderWidth: 1,

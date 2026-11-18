@@ -2,11 +2,30 @@ import * as SQLite from 'expo-sqlite';
 import { runMigrations } from './migrations';
 import { NotificationService } from '../services/NotificationService';
 
-// Database name
-const DB_NAME = 'mizan.db';
+// One database file per profile (see core/profile). Connections stay open
+// after a switch: a screen of the previous profile may still be reading.
+const connections = new Map<string, SQLite.SQLiteDatabase>();
+let db!: SQLite.SQLiteDatabase;
 
-// Open the database asynchronously
-const db = SQLite.openDatabaseSync(DB_NAME);
+/** Makes `name` the database every service uses; call initDatabase after. */
+export const selectDatabase = (name: string) => {
+  let connection = connections.get(name);
+  if (!connection) {
+    connection = SQLite.openDatabaseSync(name);
+    connections.set(name, connection);
+  }
+  db = connection;
+};
+
+/** Removes a (non-active) profile's database file. */
+export const deleteDatabaseFile = async (name: string) => {
+  const connection = connections.get(name);
+  if (connection) {
+    await connection.closeAsync();
+    connections.delete(name);
+  }
+  await SQLite.deleteDatabaseAsync(name);
+};
 
 /**
  * Initializes the database: enables foreign keys, applies pending schema
@@ -106,7 +125,7 @@ export const deleteAllUserData = async () => {
 export const clearAllData = async () => {
   try {
     // Reminders of deleted records must not fire
-    await NotificationService.cancelAll();
+    await NotificationService.cancelProfile();
 
     // All or nothing: a failure halfway must not leave half-deleted data
     await db.withTransactionAsync(async () => {

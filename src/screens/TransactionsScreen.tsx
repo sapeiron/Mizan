@@ -28,6 +28,10 @@ const FILTER_OPTIONS: SegmentOption<Filter>[] = [
 const formatTransactionAmount = (item: Transaction) =>
     formatMoney(item.amount, item.currency_code, item.gold_type);
 
+/** "Taksit 3/12", or "Kart ödemesi" for a single card purchase (one-installment plan). */
+const installmentLabel = (item: Transaction) =>
+    item.installment_count === 1 ? 'Kart ödemesi' : `Taksit ${item.installment_no}/${item.installment_count ?? '?'}`;
+
 export default function TransactionsScreen() {
     const { colors } = useTheme();
     const [listMonth, setListMonth] = useState<Date>(new Date());
@@ -67,8 +71,8 @@ export default function TransactionsScreen() {
     const openEdit = (item: Transaction) => {
         if (item.installment_plan_id) {
             AppAlert.alert(
-                `Taksit ${item.installment_no}/${item.installment_count ?? '?'}`,
-                'Bu kayıt bir taksit ödemesi. Planı Borçlar > Taksitler sekmesinden görebilirsiniz; bu kaydı silerseniz ödeme geri alınır.',
+                installmentLabel(item),
+                'Bu kayıt bir kart ödemesi. Borçlar > Kart sekmesinden görebilirsiniz; bu kaydı silerseniz ödeme geri alınır ve tutar kart borcuna döner.',
                 undefined,
                 'info'
             );
@@ -98,7 +102,7 @@ export default function TransactionsScreen() {
     const handleDelete = (item: Transaction) => {
         const isExpense = item.type === 'EXPENSE';
         const message = item.installment_plan_id
-            ? `${item.installment_no}. taksit ödemesi geri alınacak; taksit yeniden ödenmemiş olur ve kart borcuna eklenir.`
+            ? `${installmentLabel(item)} geri alınacak; tutar yeniden ödenmemiş olur ve kart borcuna eklenir.`
             : item.debt_id
             ? `${formatTransactionAmount(item)} tutarındaki ${isExpense ? 'borç ödemesi' : 'tahsilat'} geri alınacak ve ${isExpense ? 'borç' : 'alacak'} tekrar açılacak.`
             : `${formatTransactionAmount(item)} tutarındaki ${isExpense ? 'gider' : 'gelir'} kaydını silmek istiyor musunuz?`;
@@ -157,7 +161,7 @@ export default function TransactionsScreen() {
                     <Text style={styles.recordMeta} numberOfLines={1}>
                         {item.category_name ? `${item.category_name} · ` : ''}
                         {item.account_name ? `${item.account_name} · ` : ''}
-                        {item.installment_plan_id ? `Taksit ${item.installment_no}/${item.installment_count ?? '?'} · ` : ''}
+                        {item.installment_plan_id ? `${installmentLabel(item)} · ` : ''}
                         {new Date(item.date).toLocaleDateString('tr-TR')}
                         {item.note ? ` · ${item.note}` : ''}
                     </Text>

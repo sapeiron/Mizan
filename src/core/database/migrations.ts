@@ -238,6 +238,41 @@ const MIGRATIONS: Migration[] = [
             WHERE installment_plan_id IS NOT NULL AND date > date('now', 'localtime');
         `);
     },
+
+    // v8 — Single (one-shot) card purchases are plans of one installment, paid
+    // on the statement's due date like any installment (K12). SQLite cannot
+    // relax a CHECK in place: rebuild installment_plans allowing 1..36, plus
+    // the purchase date (due dates follow the card's statement cycle).
+    // Foreign keys stay on (PRAGMA is a no-op in a transaction), so the
+    // installments that reference the plans are parked in a temp table while
+    // the parent is swapped, then put back.
+    async (db) => {
+        await db.execAsync(`
+            CREATE TEMP TABLE installments_v8 AS SELECT * FROM installments;
+            DELETE FROM installments;
+            CREATE TABLE installment_plans_v8 (
+                id TEXT PRIMARY KEY NOT NULL,
+                account_id TEXT NOT NULL,
+                description TEXT NOT NULL,
+                category_id TEXT NOT NULL,
+                total_amount REAL NOT NULL CHECK (total_amount > 0),
+                installment_count INTEGER NOT NULL CHECK (installment_count BETWEEN 1 AND 36),
+                first_date TEXT NOT NULL,
+                purchase_date TEXT,
+                created_at TEXT DEFAULT (datetime('now')),
+                deleted_at TEXT,
+                FOREIGN KEY (account_id) REFERENCES accounts (id),
+                FOREIGN KEY (category_id) REFERENCES categories (id)
+            );
+            INSERT INTO installment_plans_v8 (id, account_id, description, category_id, total_amount, installment_count, first_date, created_at, deleted_at)
+            SELECT id, account_id, description, category_id, total_amount, installment_count, first_date, created_at, deleted_at
+            FROM installment_plans;
+            DROP TABLE installment_plans;
+            ALTER TABLE installment_plans_v8 RENAME TO installment_plans;
+            INSERT INTO installments SELECT * FROM installments_v8;
+            DROP TABLE installments_v8;
+        `);
+    },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

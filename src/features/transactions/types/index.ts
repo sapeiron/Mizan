@@ -162,6 +162,8 @@ export interface CreateInstallmentPlanDTO {
     paid_count: number;
     /** Due date (YYYY-MM-DD) of installment paid_count + 1; the others are a month apart. */
     next_due_date: string;
+    /** Date of the purchase itself (card statement it fell into). */
+    purchase_date?: string | null;
 }
 
 /** One installment of a plan. Unpaid ones add to the card debt only. */
@@ -189,6 +191,7 @@ export interface InstallmentPlanSummary {
     total_amount: number;
     installment_count: number;
     first_date: string;
+    purchase_date: string | null;
     category_id: string;
     paid_count: number;
     /** Sum of unpaid installments. */

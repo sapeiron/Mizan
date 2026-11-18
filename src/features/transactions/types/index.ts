@@ -131,7 +131,13 @@ export interface CreateTransferDTO {
 
 /** One line of an account's history: income/expense record, transfer or investment trade. */
 export interface AccountMovement {
-    kind: 'TX' | 'TRANSFER' | 'INVESTMENT';
+    /**
+     * CARD_PURCHASE: a card plan (single purchase or installments), minus
+     * what is shown elsewhere; CARD_PAYMENT: an installment paid from another
+     * account (lowers the card debt); OPENING: the debt/balance entered when
+     * the account was created.
+     */
+    kind: 'TX' | 'TRANSFER' | 'INVESTMENT' | 'CARD_PURCHASE' | 'CARD_PAYMENT' | 'OPENING';
     id: string;
     date: string;
     created_at: string;
@@ -149,6 +155,11 @@ export interface AccountMovement {
     // INVESTMENT only (asset/side are InvestmentAsset/InvestmentSide)
     asset: string | null;
     side: string | null;
+    // CARD_PURCHASE / CARD_PAYMENT only
+    installment_count?: number | null;
+    installment_no?: number | null;
+    unpaid_count?: number | null;
+    next_due_date?: string | null;
 }
 
 export interface CreateInstallmentPlanDTO {

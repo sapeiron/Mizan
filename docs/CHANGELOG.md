@@ -2,6 +2,13 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-11-18 — Kart detayı: borç dökümü ve kart hareketleri (BUG-26)
+
+- **Belirti (kullanıcı):** Varlıklar > kart detayında "Kart borcu" Aralık'ta ödenecek harcamayı da içeriyordu ve hareketlerdeki tutarlarla tutmuyordu.
+- **Teşhis:** Borç (= −bakiye) doğru hesaplanıyordu: açılış borcu + karttaki eski usul giderler − karta transferler + Kart sekmesindeki tüm ödenmemişler (K10 varsayımı: kalan toplam borç). Ama (1) hareketler yalnız eski usul giderleri/transferleri gösteriyordu; yeni kart harcamaları ve "Öde" ödemeleri (giderleri banka hesabında) görünmüyordu, (2) dönem ayrımı yoktu, (3) kart formundaki "Güncel Borç" Kart sekmesine girilen harcamalarla iki kez sayılabiliyordu.
+- **Ne:** `TransferService.getAccountMovements` yeni satır türleri: `OPENING` (açılış/düzeltme), `CARD_PURCHASE` (plan; önceden ödenmiş ve gideri kartın kendisinde olan eski taksitler hariç), `CARD_PAYMENT` (başka hesaptan "Öde", borcu düşürür). `AccountDetailScreen`: "Toplam kalan borç" + "Bu ekstre · son ödeme 25.11" (= borç − sonraki aylar) + "Sonraki aylar"; satırlarda "Tek çekim · 25.12.2026 ödenecek", "1/3 ödendi · sonraki …", "2. taksit ödemesi · Banka". `InstallmentService.getCardDues`. `AccountForm` kartta "Diğer Borç": Kart sekmesindeki ödenmemişler hariç gösterilir ve kayıtta otomatik eklenir.
+- **Doğrulama:** `tsc` temiz. Node (açılış −1000, eski gider 200, transfer 300, tek çekim 500, 3×100 taksit: 1 önceden ödendi, 1 bankadan ödendi): bakiye −1500, hareketler toplamı −1500, ekstre 900 / sonraki 600, banka 4600. Cihaz testi kullanıcıda.
+
 ## 2026-11-18 — Hesap makinesi, kart ekstresi (K12), profiller (K13)
 
 - **Neden (kullanıcı):** (1) uygulama içi pratik hesap makinesi; (2) birincil/ikincil gibi ayrı profiller; (3) hesap kesimden sonra yapılan kart harcaması sonraki ay ödenecek görünsün. Sorulan iki karar: profiller tamamen ayrı veri; tek çekim kart harcaması taksit gibi "Öde" ile gider.

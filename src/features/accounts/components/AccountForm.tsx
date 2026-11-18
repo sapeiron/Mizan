@@ -12,8 +12,9 @@ import { Touchable } from '../../../components/Touchable';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountService } from '../services/AccountService';
+import { InstallmentService } from '../../transactions/services/InstallmentService';
 import { Account, AccountCurrency, AccountType } from '../../transactions/types';
-import { amountToInput, parseAmount } from '../../../core/utils/format';
+import { amountToInput, formatMoney, parseAmount, roundAmount } from '../../../core/utils/format';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { ThemeColors } from '../../../core/theme/colors';
 import { SegmentedControl, SegmentOption } from '../../../components/SegmentedControl';
@@ -71,6 +72,9 @@ export function AccountForm({ visible, editing, onClose, onSaved }: Props) {
     const [statementDay, setStatementDay] = useState('');
     const [dueDay, setDueDay] = useState('');
     const [saving, setSaving] = useState(false);
+    // Card: unpaid single purchases/installments (Kart tab). They are added to
+    // the debt automatically, so the form edits only the rest (no double count).
+    const [planDebt, setPlanDebt] = useState(0);
 
     // Fill the form each time it opens
     useEffect(() => {
@@ -81,8 +85,18 @@ export function AccountForm({ visible, editing, onClose, onSaved }: Props) {
             setType(editing.type);
             setCurrency(editing.currency_code);
             // Cards are edited as a positive debt
+            setPlanDebt(0);
             const shown = isCard ? -editing.balance : editing.balance;
             setBalance(shown === 0 ? '' : amountToInput(shown));
+            if (isCard) {
+                InstallmentService.getCardDues(editing.id, '9999-12-31')
+                    .then(({ due }) => {
+                        setPlanDebt(due);
+                        const other = roundAmount(-editing.balance - due, editing.currency_code);
+                        setBalance(other === 0 ? '' : amountToInput(other));
+                    })
+                    .catch(error => console.error('Failed to load card plans', error));
+            }
             setCreditLimit(editing.credit_limit ? amountToInput(editing.credit_limit) : '');
             setStatementDay(editing.statement_day ? String(editing.statement_day) : '');
             setDueDay(editing.due_day ? String(editing.due_day) : '');
@@ -124,7 +138,7 @@ export function AccountForm({ visible, editing, onClose, onSaved }: Props) {
         }
 
         // A card's debt is stored as a negative balance
-        const signedBalance = isCard ? -enteredBalance : enteredBalance;
+        const signedBalance = isCard ? -(enteredBalance + (editing ? planDebt : 0)) : enteredBalance;
 
         try {
             setSaving(true);
@@ -210,7 +224,7 @@ export function AccountForm({ visible, editing, onClose, onSaved }: Props) {
                         <SegmentedControl options={CURRENCY_OPTIONS} value={currency} onChange={setCurrency} />
                     )}
 
-                    <Text style={styles.label}>{isCard ? 'Güncel Borç' : 'Güncel Bakiye'}</Text>
+                    <Text style={styles.label}>{isCard ? 'Diğer Borç' : 'Güncel Bakiye'}</Text>
                     <TextInput
                         style={styles.input}
                         keyboardType="numbers-and-punctuation"
@@ -221,7 +235,7 @@ export function AccountForm({ visible, editing, onClose, onSaved }: Props) {
                     />
                     <Text style={styles.hint}>
                         {isCard
-                            ? 'Karttaki toplam borcunuz (ekstre + dönem içi harcamalar).'
+                            ? `Uygulamaya Kart harcaması veya taksit olarak girmediğiniz borç (örn. eski ekstre). Kart sekmesindeki ödenmemiş harcama ve taksitler${planDebt > 0 ? ` (${formatMoney(planDebt, currency)})` : ''} buna ayrıca eklenir; onları buraya yazmayın.`
                             : editing
                                 ? 'Değiştirirseniz geçmiş işlemler korunur, fark açılış bakiyesine yansır.'
                                 : 'Hesapta şu an bulunan tutar. Ek hesap (KMH) kullanıyorsanız eksi girebilirsiniz.'}

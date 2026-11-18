@@ -173,6 +173,21 @@ export const InstallmentService = {
         return rows.length;
     },
 
+    /** A card's unpaid plan amounts: due on or before `upTo`, and later. */
+    getCardDues: async (cardId: string, upTo: string): Promise<{ due: number; later: number }> => {
+        const row = await getDB().getFirstAsync<{ due: number | null; later: number | null }>(
+            `
+      SELECT SUM(CASE WHEN i.due_date <= ? THEN i.amount END) AS due,
+             SUM(CASE WHEN i.due_date > ? THEN i.amount END) AS later
+      FROM installments i
+      JOIN ${TABLE_NAME} p ON p.id = i.plan_id
+      WHERE p.account_id = ? AND p.deleted_at IS NULL AND i.paid_at IS NULL
+      `,
+            [upTo, upTo, cardId]
+        );
+        return { due: roundAmount(row?.due ?? 0, 'TRY'), later: roundAmount(row?.later ?? 0, 'TRY') };
+    },
+
     /** Unpaid installments due on or before `upTo`, summed per card. */
     getDueByCard: async (upTo: string): Promise<{ account_id: string; account_name: string; currency_code: string; total: number; count: number }[]> => {
         return getDB().getAllAsync(

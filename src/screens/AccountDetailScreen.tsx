@@ -11,9 +11,21 @@ import { Account, AccountMovement } from '../features/transactions/types';
 import { AppAlert } from '../components/AppDialog';
 import { INVESTMENT_ASSETS } from '../features/accounts/investmentAssets';
 import { InvestmentAsset } from '../features/transactions/types';
-import { formatMoney, roundAmount } from '../core/utils/format';
+import { formatMoney, parseLocalDate, roundAmount, toLocalDateString } from '../core/utils/format';
+import { InstallmentService } from '../features/transactions/services/InstallmentService';
+import { nextDueDate } from '../features/transactions/installmentCalc';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
+
+const shortDate = (date: string) => parseLocalDate(date).toLocaleDateString('tr-TR');
+
+/** Due date of the card's current statement: the next due day, or month end without one. */
+const currentDueDate = (dueDay: number | null) => {
+    const now = new Date();
+    return dueDay
+        ? nextDueDate(toLocalDateString(now), dueDay)
+        : toLocalDateString(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+};
 
 export default function AccountDetailScreen() {
     const { colors } = useTheme();
@@ -27,6 +39,8 @@ export default function AccountDetailScreen() {
     const [loading, setLoading] = useState(true);
     const [editVisible, setEditVisible] = useState(false);
     const [transferVisible, setTransferVisible] = useState(false);
+    // Card only: unpaid plan amounts in the current statement and later
+    const [cardDues, setCardDues] = useState<{ due: number; later: number; upTo: string } | null>(null);
 
     const load = async () => {
         try {
@@ -39,6 +53,10 @@ export default function AccountDetailScreen() {
             setAccount(acc);
             setAllAccounts(accounts);
             setMovements(moves);
+            if (acc?.type === 'CREDIT_CARD') {
+                const upTo = currentDueDate(acc.due_day);
+                setCardDues({ ...(await InstallmentService.getCardDues(acc.id, upTo)), upTo });
+            }
             if (acc) navigation.setOptions({ title: acc.name });
         } catch (error) {
             console.error('Failed to load account', error);
@@ -65,6 +83,24 @@ export default function AccountDetailScreen() {
     };
 
     const handleMovementPress = (movement: AccountMovement) => {
+        if (movement.kind === 'CARD_PURCHASE' || movement.kind === 'CARD_PAYMENT') {
+            AppAlert.alert(
+                movement.note ?? 'Kart harcaması',
+                'Kart harcamalarını ve taksitleri Borçlar > Kart sekmesinden ödeyebilir, ödemeyi geri alabilir veya silebilirsiniz.',
+                undefined,
+                'info'
+            );
+            return;
+        }
+        if (movement.kind === 'OPENING') {
+            AppAlert.alert(
+                'Açılış tutarı',
+                'Hesap açılırken girilen bakiye veya borç (sonradan yapılan düzeltmeler dahil). Hesabı düzenleyerek değiştirebilirsiniz.',
+                undefined,
+                'info'
+            );
+            return;
+        }
         if (movement.kind === 'INVESTMENT') {
             navigation.navigate('InvestmentDetail', { asset: movement.asset });
             return;
@@ -131,12 +167,37 @@ export default function AccountDetailScreen() {
             ? assetMeta.icon
             : isTransfer
                 ? (item.direction === 'IN' ? 'arrow-down' : 'arrow-up')
-                : (item.category_icon ?? 'pricetag');
+                : item.kind === 'OPENING'
+                    ? 'flag'
+                    : item.kind === 'CARD_PAYMENT'
+                        ? 'checkmark-circle'
+                        : (item.category_icon ?? 'pricetag');
+        const single = item.installment_count === 1;
         const title = assetMeta
             ? `${assetMeta.label} ${item.side === 'BUY' ? 'alımı' : 'satışı'}`
             : isTransfer
                 ? `${item.direction === 'IN' ? 'Gelen' : 'Giden'} transfer · ${item.other_account_name ?? 'Diğer hesap'}`
-                : item.category_name ?? 'İşlem';
+                : item.kind === 'OPENING'
+                    ? (isCard ? 'Açılış borcu' : 'Açılış bakiyesi')
+                    : item.kind === 'CARD_PURCHASE'
+                        ? item.note ?? item.category_name ?? 'Kart harcaması'
+                        : item.kind === 'CARD_PAYMENT'
+                            ? (single ? 'Kart ödemesi' : `${item.installment_no}. taksit ödemesi`)
+                            : item.category_name ?? 'İşlem';
+        // Second line: what a card plan is and where it stands
+        const detail =
+            item.kind === 'CARD_PURCHASE'
+                ? [
+                      single ? 'Tek çekim' : `${item.installment_count} taksit`,
+                      item.unpaid_count === 0
+                          ? 'ödendi'
+                          : single
+                              ? `${shortDate(item.next_due_date!)} ödenecek`
+                              : `${item.installment_count! - item.unpaid_count!}/${item.installment_count} ödendi · sonraki ${shortDate(item.next_due_date!)}`,
+                  ].join(' · ')
+                : item.kind === 'CARD_PAYMENT'
+                    ? `${item.other_account_name ?? 'Hesapsız'} · ${item.note ?? ''}`
+                    : item.note;
 
         return (
             <Touchable style={styles.row} onPress={() => handleMovementPress(item)}>
@@ -146,8 +207,8 @@ export default function AccountDetailScreen() {
                 <View style={styles.rowInfo}>
                     <Text style={styles.rowTitle} numberOfLines={1}>{title}</Text>
                     <Text style={styles.rowMeta} numberOfLines={1}>
-                        {new Date(item.date).toLocaleDateString('tr-TR')}
-                        {item.note ? ` · ${item.note}` : ''}
+                        {shortDate(item.date.slice(0, 10))}
+                        {detail ? ` · ${detail}` : ''}
                     </Text>
                 </View>
                 <Text style={[styles.rowAmount, { color: positive ? colors.income : colors.expense }]}>
@@ -168,10 +229,28 @@ export default function AccountDetailScreen() {
                     <>
                         {/* Balance card */}
                         <View style={styles.card}>
-                            <Text style={styles.cardLabel}>{isCard ? 'Kart borcu' : 'Bakiye'}</Text>
+                            <Text style={styles.cardLabel}>{isCard ? 'Toplam kalan borç' : 'Bakiye'}</Text>
                             <Text style={styles.cardAmount} numberOfLines={1} adjustsFontSizeToFit>
                                 {formatMoney(isCard ? debt : account.balance, account.currency_code)}
                             </Text>
+                            {isCard && cardDues && (
+                                <View style={styles.breakdown}>
+                                    <View style={styles.breakdownRow}>
+                                        <Text style={styles.breakdownLabel}>
+                                            Bu ekstre · son ödeme {shortDate(cardDues.upTo)}
+                                        </Text>
+                                        <Text style={styles.breakdownAmount}>
+                                            {formatMoney(Math.max(0, roundAmount(debt - cardDues.later, account.currency_code)), account.currency_code)}
+                                        </Text>
+                                    </View>
+                                    <View style={styles.breakdownRow}>
+                                        <Text style={styles.breakdownLabel}>Sonraki aylar</Text>
+                                        <Text style={styles.breakdownAmount}>
+                                            {formatMoney(cardDues.later, account.currency_code)}
+                                        </Text>
+                                    </View>
+                                </View>
+                            )}
                             {isCard && account.credit_limit ? (
                                 <Text style={styles.cardDetail}>
                                     Limit {formatMoney(account.credit_limit, account.currency_code)} · Kullanılabilir{' '}
@@ -241,6 +320,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     cardLabel: { fontSize: 14, color: colors.textSecondary, fontWeight: '500' },
     cardAmount: { fontSize: 32, fontWeight: '800', color: colors.text, marginTop: 4, fontVariant: ['tabular-nums'] },
     cardDetail: { fontSize: 12, color: colors.textTertiary, marginTop: 4 },
+    breakdown: { marginTop: 12, marginBottom: 4, gap: 6 },
+    breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
+    breakdownLabel: { flex: 1, fontSize: 13, color: colors.textSecondary },
+    breakdownAmount: { fontSize: 15, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
     actions: { flexDirection: 'row', gap: 12, marginTop: 16 },
     actionButton: {
         flex: 1,

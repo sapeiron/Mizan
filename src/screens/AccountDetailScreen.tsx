@@ -14,6 +14,11 @@ import { InvestmentAsset } from '../features/transactions/types';
 import { formatMoney, parseLocalDate, roundAmount, toLocalDateString } from '../core/utils/format';
 import { InstallmentService } from '../features/transactions/services/InstallmentService';
 import { nextDueDate } from '../features/transactions/installmentCalc';
+import { InstallmentPlanModal } from '../features/transactions/components/InstallmentPlanModal';
+import { ExpenseService } from '../features/transactions/services/ExpenseService';
+import { IncomeService } from '../features/transactions/services/IncomeService';
+import { DebtsService } from '../features/transactions/services/DebtsService';
+import { InstallmentPlanSummary } from '../features/transactions/types';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
 
@@ -41,6 +46,7 @@ export default function AccountDetailScreen() {
     const [transferVisible, setTransferVisible] = useState(false);
     // Card only: unpaid plan amounts in the current statement and later
     const [cardDues, setCardDues] = useState<{ due: number; later: number; upTo: string } | null>(null);
+    const [openPlan, setOpenPlan] = useState<InstallmentPlanSummary | null>(null);
 
     const load = async () => {
         try {
@@ -82,14 +88,44 @@ export default function AccountDetailScreen() {
         load();
     };
 
-    const handleMovementPress = (movement: AccountMovement) => {
-        if (movement.kind === 'CARD_PURCHASE' || movement.kind === 'CARD_PAYMENT') {
-            AppAlert.alert(
-                movement.note ?? 'Kart harcaması',
-                'Kart harcamalarını ve taksitleri Borçlar > Kart sekmesinden ödeyebilir, ödemeyi geri alabilir veya silebilirsiniz.',
-                undefined,
-                'info'
-            );
+    /** Deletes a plain income/expense or undoes a debt payment, from this screen. */
+    const deleteTransaction = (movement: AccountMovement) => {
+        const isExpense = movement.signed_amount < 0;
+        AppAlert.alert(
+            'Kaydı sil',
+            movement.debt_id
+                ? `Bu ${isExpense ? 'borç ödemesi' : 'tahsilat'} geri alınacak ve kayıt tekrar açılacak.`
+                : `${formatMoney(Math.abs(movement.signed_amount), account!.currency_code)} tutarındaki ${isExpense ? 'gider' : 'gelir'} kaydı silinecek; hesap bakiyesi buna göre değişir.`,
+            [
+                { text: 'İptal', style: 'cancel' },
+                {
+                    text: 'Sil',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            if (movement.debt_id) await DebtsService.revertPayment(movement.id);
+                            else if (isExpense) await ExpenseService.deleteExpense(movement.id);
+                            else await IncomeService.deleteIncome(movement.id);
+                            load();
+                        } catch (e) {
+                            AppAlert.alert('Silinemedi', 'Kayıt silinirken bir hata oluştu.', undefined, 'error');
+                        }
+                    },
+                },
+            ],
+            'warning'
+        );
+    };
+
+    const handleMovementPress = async (movement: AccountMovement) => {
+        if (movement.plan_id) {
+            const plan = (await InstallmentService.getPlans()).find(p => p.id === movement.plan_id);
+            if (plan) {
+                setOpenPlan(plan);
+            } else if (movement.kind === 'TX') {
+                // Left over from a deleted plan: remove the record itself
+                deleteTransaction(movement);
+            }
             return;
         }
         if (movement.kind === 'OPENING') {
@@ -106,12 +142,7 @@ export default function AccountDetailScreen() {
             return;
         }
         if (movement.kind === 'TX') {
-            AppAlert.alert(
-                movement.category_name ?? 'İşlem',
-                'Gelir ve gider kayıtlarını İşlemler sekmesinden düzenleyebilir veya silebilirsiniz.',
-                undefined,
-                'info'
-            );
+            deleteTransaction(movement);
             return;
         }
         AppAlert.alert(
@@ -291,6 +322,7 @@ export default function AccountDetailScreen() {
                 onClose={() => setEditVisible(false)}
                 onSaved={handleEdited}
             />
+            <InstallmentPlanModal plan={openPlan} onClose={() => setOpenPlan(null)} onChanged={load} />
             <TransferForm
                 visible={transferVisible}
                 accounts={allAccounts}

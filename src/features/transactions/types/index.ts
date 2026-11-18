@@ -160,6 +160,8 @@ export interface AccountMovement {
     installment_no?: number | null;
     unpaid_count?: number | null;
     next_due_date?: string | null;
+    /** Card plan the row belongs to (TX of a legacy installment, CARD_*). */
+    plan_id?: string | null;
 }
 
 export interface CreateInstallmentPlanDTO {

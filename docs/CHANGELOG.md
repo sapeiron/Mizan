@@ -2,6 +2,12 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-11-18 — Taksit durumu düzeltme ve kart detayından silme
+
+- **Neden (kullanıcı):** Uygulamadan önce 4 taksiti ödenmiş bir planda yalnız 5. taksit ödenmiş görünüyordu (plan "Daha önce ödenmiş taksit" alanından önce girilmişti); güncellemeden önce girilmiş bir kayıt silinemiyordu. Telefondaki veri (release APK) dışarıdan okunamadığı için düzeltme uygulama içine araç olarak eklendi.
+- **Ne:** `InstallmentService.markPaidBefore` / `markUnpaid` (gidersiz "önceden ödendi"). `InstallmentPlanModal`: her taksit satırı dokunulabilir — ödenmemiş: "Önceden Ödendi"; gidersiz ödenmiş: "Ödenmedi olarak işaretle"; giderli: ödemeyi geri al. `getAccountMovements` `plan_id` sütunu (TX'te `installment_plan_id`). `AccountDetailScreen`: plana ait satır (kart harcaması, kart ödemesi, eski usul taksit gideri) = plan ekranı; planı silinmiş artık kayıt ve diğer gelir/gider = "Sil" (borç ödemesiyse geri alma).
+- **Doğrulama:** `tsc` temiz; hareket testi (bakiye = hareketler toplamı) yeni sütunla tekrar geçti. Cihaz testi kullanıcıda.
+
 ## 2026-11-18 — Kart detayı: borç dökümü ve kart hareketleri (BUG-26)
 
 - **Belirti (kullanıcı):** Varlıklar > kart detayında "Kart borcu" Aralık'ta ödenecek harcamayı da içeriyordu ve hareketlerdeki tutarlarla tutmuyordu.

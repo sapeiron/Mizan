@@ -71,6 +71,44 @@ export function InstallmentPlanModal({ plan, onClose, onChanged }: Props) {
         }
     };
 
+    const runAndReload = async (action: () => Promise<void>) => {
+        if (!plan) return;
+        try {
+            await action();
+            await load(plan.id);
+            onChanged();
+        } catch (e) {
+            AppAlert.alert('Güncellenemedi', 'Kayıt güncellenirken bir hata oluştu.', undefined, 'error');
+        }
+    };
+
+    /** Row tap: undo a payment, or correct the paid-before-the-app state. */
+    const handleRowPress = (inst: Installment) => {
+        if (inst.transaction_id) {
+            handleRevert(inst);
+        } else if (inst.paid_at) {
+            AppAlert.alert(
+                'Ödenmedi olarak işaretle',
+                `${inst.installment_no}. taksit (${money(inst.amount)}) yeniden ödenmemiş olacak ve kart borcuna eklenecek.`,
+                [
+                    { text: 'İptal', style: 'cancel' },
+                    { text: 'İşaretle', onPress: () => runAndReload(() => InstallmentService.markUnpaid(inst.id)) },
+                ],
+                'warning'
+            );
+        } else {
+            AppAlert.alert(
+                `${inst.installment_no}. taksit`,
+                `Bu taksiti uygulamayı kullanmaya başlamadan önce ödediyseniz "Önceden ödendi" deyin: gider yazılmaz, kart borcundan düşer. Şimdi ödüyorsanız yukarıdaki "Öde"yi kullanın.`,
+                [
+                    { text: 'İptal', style: 'cancel' },
+                    { text: 'Önceden Ödendi', onPress: () => runAndReload(() => InstallmentService.markPaidBefore(inst.id)) },
+                ],
+                'info'
+            );
+        }
+    };
+
     const handleRevert = (inst: Installment) => {
         if (!plan || !inst.transaction_id) return;
         const transactionId = inst.transaction_id;
@@ -223,11 +261,10 @@ export function InstallmentPlanModal({ plan, onClose, onChanged }: Props) {
                                 return (
                                     <Pressable
                                         key={inst.id}
-                                        onPress={() => handleRevert(inst)}
-                                        disabled={!inst.transaction_id}
+                                        onPress={() => handleRowPress(inst)}
                                         android_ripple={{ color: colors.surfaceMuted }}
                                         style={[styles.row, index > 0 && styles.rowDivider]}
-                                        accessibilityHint={inst.transaction_id ? 'Ödemeyi geri almak için dokunun' : undefined}
+                                        accessibilityHint={inst.transaction_id ? 'Ödemeyi geri almak için dokunun' : 'Ödendi durumunu değiştirmek için dokunun'}
                                     >
                                         <Ionicons
                                             name={paid ? 'checkmark-circle' : overdue ? 'alert-circle' : 'ellipse-outline'}
@@ -245,8 +282,8 @@ export function InstallmentPlanModal({ plan, onClose, onChanged }: Props) {
                                 );
                             })}
                         </View>
-                        {installments.some(i => i.transaction_id) && (
-                            <Text style={styles.hint}>Ödenen bir taksite dokunarak ödemeyi geri alabilirsiniz.</Text>
+                        {installments.length > 0 && (
+                            <Text style={styles.hint}>Bir taksite dokunarak ödemeyi geri alabilir veya uygulamadan önce ödediğiniz taksitleri "Önceden ödendi" yapabilirsiniz.</Text>
                         )}
 
                         <Pressable style={styles.deleteButton} onPress={handleDelete} hitSlop={4}>

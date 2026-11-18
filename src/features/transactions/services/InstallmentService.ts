@@ -204,6 +204,25 @@ export const InstallmentService = {
         );
     },
 
+    /**
+     * Marks an unpaid installment as paid before the plan was entered (e.g.
+     * paid before using the app): no expense is created, the card debt drops.
+     */
+    markPaidBefore: async (installmentId: string): Promise<void> => {
+        await getDB().runAsync(
+            'UPDATE installments SET paid_at = due_date WHERE id = ? AND paid_at IS NULL',
+            [installmentId]
+        );
+    },
+
+    /** Undoes markPaidBefore (only for installments paid without an expense). */
+    markUnpaid: async (installmentId: string): Promise<void> => {
+        await getDB().runAsync(
+            'UPDATE installments SET paid_at = NULL WHERE id = ? AND transaction_id IS NULL',
+            [installmentId]
+        );
+    },
+
     /** Undoes one "Taksit Öde": deletes its expense and marks the installment unpaid again. */
     revertPayment: async (transactionId: string): Promise<void> => {
         const db = getDB();

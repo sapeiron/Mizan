@@ -2,6 +2,12 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-11-18 — Kart hareketlerinde önceden ödenmiş taksitler
+
+- **Belirti (kullanıcı):** "Daha önce ödenmiş taksit" girilen plan, Varlıklar > kart hareketlerinde ödenmiş görünmüyordu (önceden ödenenler harcama tutarından sessizce düşülüyordu).
+- **Ne:** `CARD_PURCHASE` artık planın tam tutarı (yalnız gideri kartın kendisinde olan eski taksitler hariç); yeni `CARD_PREPAID` satırı "N taksit önceden ödendi +tutar" (tarih: son önceden ödenen vade). Plan tarihi yoksa `first_date`. NULL hesaplı ("Hesapsız") ödemeler `COALESCE` ile doğru ayrılıyor.
+- **Doğrulama:** `tsc` temiz; Node: hareketler toplamı = bakiye (−1500), Telefon planı −300 / önceden ödendi +100 / ödeme +100.
+
 ## 2026-11-18 — Taksit durumu düzeltme ve kart detayından silme
 
 - **Neden (kullanıcı):** Uygulamadan önce 4 taksiti ödenmiş bir planda yalnız 5. taksit ödenmiş görünüyordu (plan "Daha önce ödenmiş taksit" alanından önce girilmişti); güncellemeden önce girilmiş bir kayıt silinemiyordu. Telefondaki veri (release APK) dışarıdan okunamadığı için düzeltme uygulama içine araç olarak eklendi.

@@ -87,14 +87,13 @@ export const TransferService = {
 
       UNION ALL
 
-      -- Card plans (K12): what they add to the debt. Installments paid
-      -- before entry are left out, and so are legacy ones whose expense is
-      -- on the card itself (listed above as TX).
-      SELECT 'CARD_PURCHASE' AS kind, p.id AS id, COALESCE(p.purchase_date, date(p.created_at, 'localtime')) AS date,
+      -- Card plans (K12) at their full amount, except legacy installments
+      -- whose expense is on the card itself (listed above as TX)
+      SELECT 'CARD_PURCHASE' AS kind, p.id AS id, COALESCE(p.purchase_date, p.first_date) AS date,
              p.created_at AS created_at,
              -COALESCE((SELECT SUM(i.amount) FROM installments i LEFT JOIN transactions pt ON pt.id = i.transaction_id
                         WHERE i.plan_id = p.id
-                          AND (i.paid_at IS NULL OR (i.transaction_id IS NOT NULL AND (pt.account_id IS NULL OR pt.account_id <> p.account_id)))), 0)
+                          AND NOT (i.transaction_id IS NOT NULL AND COALESCE(pt.account_id, '') = p.account_id)), 0)
                AS signed_amount,
              p.description, c.name, c.icon, c.color, NULL, NULL, NULL, NULL, NULL,
              p.installment_count, NULL,
@@ -104,6 +103,18 @@ export const TransferService = {
       FROM installment_plans p
       LEFT JOIN categories c ON c.id = p.category_id
       WHERE p.account_id = ? AND p.deleted_at IS NULL
+
+      UNION ALL
+
+      -- Installments paid before the plan was entered ("önceden ödendi"), one row per plan
+      SELECT 'CARD_PREPAID' AS kind, p.id || '-prepaid' AS id, MAX(i.due_date) AS date, p.created_at AS created_at,
+             SUM(i.amount) AS signed_amount, p.description, c.name, c.icon, c.color, NULL, NULL, NULL, NULL, NULL,
+             p.installment_count, COUNT(*), NULL, NULL, p.id
+      FROM installments i
+      JOIN installment_plans p ON p.id = i.plan_id
+      LEFT JOIN categories c ON c.id = p.category_id
+      WHERE p.account_id = ? AND p.deleted_at IS NULL AND i.paid_at IS NOT NULL AND i.transaction_id IS NULL
+      GROUP BY p.id
 
       UNION ALL
 
@@ -122,7 +133,7 @@ export const TransferService = {
 
       ORDER BY date DESC, created_at DESC
       `,
-            [accountId, accountId, accountId, accountId, accountId, accountId, accountId, accountId, accountId, accountId]
+            [accountId, accountId, accountId, accountId, accountId, accountId, accountId, accountId, accountId, accountId, accountId]
         ).then(rows => rows.filter(r => !(r.kind === 'CARD_PURCHASE' && Math.abs(r.signed_amount) < 0.005)));
     },
 };

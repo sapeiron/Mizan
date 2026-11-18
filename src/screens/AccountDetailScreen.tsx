@@ -202,6 +202,8 @@ export default function AccountDetailScreen() {
                     ? 'flag'
                     : item.kind === 'CARD_PAYMENT'
                         ? 'checkmark-circle'
+                        : item.kind === 'CARD_PREPAID'
+                            ? 'checkmark-done'
                         : (item.category_icon ?? 'pricetag');
         const single = item.installment_count === 1;
         const title = assetMeta
@@ -214,6 +216,8 @@ export default function AccountDetailScreen() {
                         ? item.note ?? item.category_name ?? 'Kart harcaması'
                         : item.kind === 'CARD_PAYMENT'
                             ? (single ? 'Kart ödemesi' : `${item.installment_no}. taksit ödemesi`)
+                            : item.kind === 'CARD_PREPAID'
+                                ? `${item.installment_no} taksit önceden ödendi`
                             : item.category_name ?? 'İşlem';
         // Second line: what a card plan is and where it stands
         const detail =
@@ -228,6 +232,8 @@ export default function AccountDetailScreen() {
                   ].join(' · ')
                 : item.kind === 'CARD_PAYMENT'
                     ? `${item.other_account_name ?? 'Hesapsız'} · ${item.note ?? ''}`
+                    : item.kind === 'CARD_PREPAID'
+                        ? `${item.note ?? ''} · uygulamadan önce`
                     : item.note;
 
         return (

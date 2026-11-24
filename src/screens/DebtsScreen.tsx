@@ -256,7 +256,8 @@ export default function DebtsScreen() {
         setPaymentAccounts([]);
         setPaymentModalVisible(true);
         AccountService.getAccounts()
-            .then(all => setPaymentAccounts(all.filter(a => a.currency_code === debt.currency_code)))
+            // Not credit cards: card spending goes through the Kart tab (K12)
+            .then(all => setPaymentAccounts(all.filter(a => a.currency_code === debt.currency_code && a.type !== 'CREDIT_CARD')))
             .catch(error => console.error('Failed to load accounts', error));
     };
 

@@ -142,6 +142,30 @@ export default function AccountDetailScreen() {
             return;
         }
         if (movement.kind === 'TX') {
+            // An ordinary expense on a card (entered before K12): offer to move it to the Kart tab
+            if (account?.type === 'CREDIT_CARD' && movement.signed_amount < 0 && !movement.debt_id) {
+                AppAlert.alert(
+                    movement.category_name ?? 'Kart gideri',
+                    `Bu ${formatMoney(-movement.signed_amount, account.currency_code)} tutarındaki gideri henüz ödemediyseniz Kart sekmesine taşıyın: ekstresinin son ödeme tarihinde ödenecek görünür, "Öde" ile ödenince gider olur. Ödediyseniz taşımayın.`,
+                    [
+                        {
+                            text: 'Kart Sekmesine Taşı',
+                            onPress: async () => {
+                                try {
+                                    await InstallmentService.convertExpenseToCardPurchase(movement.id);
+                                    load();
+                                } catch (e: any) {
+                                    AppAlert.alert('Taşınamadı', e?.message || 'Kayıt taşınırken bir hata oluştu.', undefined, 'error');
+                                }
+                            },
+                        },
+                        { text: 'Sil', style: 'destructive', onPress: () => deleteTransaction(movement) },
+                        { text: 'İptal', style: 'cancel' },
+                    ],
+                    'info'
+                );
+                return;
+            }
             deleteTransaction(movement);
             return;
         }

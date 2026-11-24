@@ -2,6 +2,13 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-11-24 — Kartlı giderlerin Kart sekmesine taşınması
+
+- **Neden (kullanıcı):** Kredi kartı seçili her gider Borçlar > Kart ile bütünleşsin, kart faturası vadesinde oradan ödensin; sıradan gider olarak girilmiş kart işlemleri tek çekim olarak Kart'a aktarılabilsin.
+- **Değerlendirme:** Yeni kartlı giderler K12'den beri zaten tek çekim plan. Açıkta kalan: K12 öncesi kart giderleri, düzenlenip karta alınan gider, kartla borç ödemesi. Eski kayıtları otomatik taşımak riskli (transferle ödenmişler bilinemez, iki kez ödenir), bu yüzden kayıt kayıt ve onaylı.
+- **Ne:** `InstallmentService.convertExpenseToCardPurchase` (gider soft-delete + 1 taksitlik ödenmemiş plan, vade `statementDueDate`, hatırlatma iptal; kart borcu değişmez). Kart detayında eski kart giderine dokun = "Kart Sekmesine Taşı / Sil". `TransactionForm` düzenlemede kartlı gider kaydedilince "Kart sekmesine taşınsın mı?" (Taşı / Taşıma). `DebtsScreen` borç ödemesinde kredi kartları listelenmez.
+- **Doğrulama:** `tsc` temiz; Node: taşıma öncesi/sonrası kart borcu −750, vade 20.11 -> 25.12.2026, gider raporlardan çıkar. Cihaz testi kullanıcıda.
+
 ## 2026-11-18 — Kart hareketlerinde önceden ödenmiş taksitler
 
 - **Belirti (kullanıcı):** "Daha önce ödenmiş taksit" girilen plan, Varlıklar > kart hareketlerinde ödenmiş görünmüyordu (önceden ödenenler harcama tutarından sessizce düşülüyordu).

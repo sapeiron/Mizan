@@ -259,6 +259,29 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
         }
     };
 
+    /** After saving an edited card expense: move it to the Kart tab if not paid yet. */
+    const offerCardMove = (transactionId: string) => {
+        AppAlert.alert(
+            'Kart sekmesine taşınsın mı?',
+            'Bu gider kredi kartına yazılı. Henüz ödemediyseniz Kart sekmesine taşıyın: ekstresinin son ödeme tarihinde ödenecek görünür, "Öde" ile ödenince gider olur. Kart borcunu zaten ödediyseniz taşımayın.',
+            [
+                { text: 'Taşıma', style: 'cancel', onPress: onSaved },
+                {
+                    text: 'Taşı',
+                    onPress: async () => {
+                        try {
+                            await InstallmentService.convertExpenseToCardPurchase(transactionId);
+                        } catch (error: any) {
+                            AppAlert.alert('Taşınamadı', error?.message || 'Kayıt taşınırken bir hata oluştu.', undefined, 'error');
+                        }
+                        onSaved();
+                    },
+                },
+            ],
+            'info'
+        );
+    };
+
     const handleSave = async () => {
         const value = parseAmount(amount);
         if (value === null) {
@@ -320,6 +343,11 @@ export function TransactionForm({ visible, initialType, presetInstallment = fals
                 if (editing) {
                     // Service cancels the record's previous reminder
                     await ExpenseService.updateExpense(editing.id, data);
+                    if (selectedAccount?.type === 'CREDIT_CARD') {
+                        // Card expenses belong in the Kart tab (K12), but only unpaid ones
+                        offerCardMove(editing.id);
+                        return;
+                    }
                 } else {
                     await ExpenseService.addExpense(data);
                 }

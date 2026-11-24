@@ -2,7 +2,8 @@ import * as Crypto from 'expo-crypto';
 import { getDB } from '../../../core/database/db';
 import { roundAmount } from '../../../core/utils/format';
 import { CreateInstallmentPlanDTO, Installment, InstallmentPlanSummary } from '../types';
-import { addMonthsClamped, splitInstallments } from '../installmentCalc';
+import { addMonthsClamped, splitInstallments, statementDueDate } from '../installmentCalc';
+import { NotificationService } from '../../../core/services/NotificationService';
 
 const TABLE_NAME = 'installment_plans';
 
@@ -202,6 +203,53 @@ export const InstallmentService = {
       `,
             [upTo]
         );
+    },
+
+    /**
+     * Moves an ordinary expense on a credit card (entered before K12, or
+     * edited onto a card) to the Kart tab as an unpaid single purchase due
+     * with its statement. The card debt is unchanged (the expense leaves, the
+     * unpaid installment comes in); the expense reappears when paid.
+     * Only for expenses not yet paid: a paid one would be paid twice.
+     */
+    convertExpenseToCardPurchase: async (transactionId: string): Promise<void> => {
+        const db = getDB();
+        const tx = await db.getFirstAsync<{
+            amount: number; date: string; note: string | null; category_id: string; type: string;
+            account_id: string | null; installment_plan_id: string | null; debt_id: string | null;
+            notification_id: string | null; category_name: string | null;
+            account_type: string | null; statement_day: number | null; due_day: number | null;
+        }>(
+            `SELECT t.amount, t.date, t.note, t.category_id, t.type, t.account_id, t.installment_plan_id, t.debt_id,
+                    t.notification_id, c.name AS category_name, a.type AS account_type, a.statement_day, a.due_day
+             FROM transactions t
+             LEFT JOIN categories c ON c.id = t.category_id
+             LEFT JOIN accounts a ON a.id = t.account_id
+             WHERE t.id = ? AND t.deleted_at IS NULL`,
+            [transactionId]
+        );
+        if (!tx || tx.type !== 'EXPENSE' || tx.account_type !== 'CREDIT_CARD' || tx.installment_plan_id || tx.debt_id) {
+            throw new Error('Yalnızca kredi kartına yazılmış sıradan bir gider kart harcamasına çevrilebilir.');
+        }
+
+        const planId = Crypto.randomUUID();
+        const dueDate = statementDueDate(tx.date, tx.statement_day, tx.due_day);
+        await db.withTransactionAsync(async () => {
+            await db.runAsync(
+                `INSERT INTO ${TABLE_NAME} (id, account_id, description, category_id, total_amount, installment_count, first_date, purchase_date)
+                 VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
+                [planId, tx.account_id, tx.note || tx.category_name || 'Kart harcaması', tx.category_id, tx.amount, dueDate, tx.date]
+            );
+            await db.runAsync(
+                'INSERT INTO installments (id, plan_id, installment_no, due_date, amount) VALUES (?, ?, 1, ?, ?)',
+                [Crypto.randomUUID(), planId, dueDate, tx.amount]
+            );
+            await db.runAsync(`UPDATE transactions SET deleted_at = datetime('now') WHERE id = ?`, [transactionId]);
+        });
+        // The card's due reminder covers it now
+        if (tx.notification_id) {
+            await NotificationService.cancelNotification(tx.notification_id);
+        }
     },
 
     /**

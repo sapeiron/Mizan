@@ -65,6 +65,8 @@ export const DashboardScreen = () => {
     const [breakdown, setBreakdown] = useState<CategoryTotal[]>([]);
     const [oweTotals, setOweTotals] = useState<DebtTotal[]>([]);
     const [receivableTotals, setReceivableTotals] = useState<DebtTotal[]>([]);
+    // Gold/silver/currency bought and sold this month (TRY); not income/expense
+    const [invested, setInvested] = useState({ buy: 0, sell: 0 });
     const [loading, setLoading] = useState(true);
     const [netWorth, setNetWorth] = useState<NetWorth | null>(null);
 
@@ -86,12 +88,13 @@ export const DashboardScreen = () => {
             const year = selectedDate.getFullYear();
             const month = selectedDate.getMonth() + 1;
 
-            const [incomeRows, expenseRows, categoryRows, owe, receivable] = await Promise.all([
+            const [incomeRows, expenseRows, categoryRows, owe, receivable, investmentRows] = await Promise.all([
                 IncomeService.getMonthlyIncomeSummary(year, month),
                 ExpenseService.getMonthlyExpenseSummary(year, month),
                 ExpenseService.getMonthlyCategoryBreakdown(year, month, 'TRY'),
                 DebtsService.getDebtSummary('OWE'),
                 DebtsService.getDebtSummary('RECEIVABLE'),
+                InvestmentService.getMonthly(year, month),
             ]);
 
             setIncomes(incomeRows);
@@ -99,6 +102,13 @@ export const DashboardScreen = () => {
             setBreakdown(categoryRows);
             setOweTotals(owe);
             setReceivableTotals(receivable);
+            setInvested(investmentRows.reduce(
+                (acc, r) => {
+                    const total = r.quantity * r.unit_price;
+                    return r.side === 'BUY' ? { ...acc, buy: acc.buy + total } : { ...acc, sell: acc.sell + total };
+                },
+                { buy: 0, sell: 0 }
+            ));
             setLoading(false);
             await fetchNetWorth(owe, receivable);
         } catch (error) {
@@ -127,7 +137,7 @@ export const DashboardScreen = () => {
     const spentRatio = incomeTRY > 0 ? expenseTRY / incomeTRY : null;
     const others = otherNetBalances(incomes, expenses);
     const breakdownRows = foldBreakdown(breakdown);
-    const hasMonthData = incomeTRY > 0 || expenseTRY > 0 || others.length > 0;
+    const hasMonthData = incomeTRY > 0 || expenseTRY > 0 || others.length > 0 || invested.buy > 0 || invested.sell > 0;
 
     const renderDebtTile = (title: string, icon: 'arrow-up-circle' | 'arrow-down-circle', tint: string, totals: DebtTotal[]) => (
         <Touchable
@@ -203,6 +213,21 @@ export const DashboardScreen = () => {
                                 <Ionicons name="add-circle" size={22} color={colors.heroFill} />
                             </Touchable>
                         </View>
+
+                        {(invested.buy > 0 || invested.sell > 0) && (
+                            <Touchable
+                                style={styles.investRow}
+                                onPress={() => navigation.navigate('Assets')}
+                                accessibilityLabel="Bu ayın yatırımları, Varlıklar'ı açar"
+                            >
+                                <Ionicons name="diamond" size={16} color={colors.heroText} />
+                                <Text style={styles.investText} numberOfLines={2}>
+                                    Altın/gümüş/döviz: alış {formatMoney(invested.buy, 'TRY')}
+                                    {invested.sell > 0 ? ` · satış ${formatMoney(invested.sell, 'TRY')}` : ''}
+                                </Text>
+                                <Ionicons name="chevron-forward" size={16} color={colors.heroTextSecondary} />
+                            </Touchable>
+                        )}
 
                         {spentRatio !== null && (
                             <View style={styles.ratioBlock}>
@@ -398,6 +423,22 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
         fontWeight: '700',
         color: colors.heroText,
         marginTop: 2,
+        fontVariant: ['tabular-nums'],
+    },
+    investRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 12,
+        minHeight: 44,
+        paddingHorizontal: 12,
+        borderRadius: 14,
+        backgroundColor: colors.heroMuted,
+    },
+    investText: {
+        flex: 1,
+        fontSize: 13,
+        color: colors.heroText,
         fontVariant: ['tabular-nums'],
     },
     ratioBlock: {

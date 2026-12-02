@@ -8,7 +8,9 @@ import { IncomeService } from '../features/transactions/services/IncomeService';
 import { ExpenseService } from '../features/transactions/services/ExpenseService';
 import { DebtsService } from '../features/transactions/services/DebtsService';
 import { InstallmentService } from '../features/transactions/services/InstallmentService';
-import { Transaction, TransactionType } from '../features/transactions/types';
+import { InvestmentRecord, InvestmentAsset, Transaction, TransactionType } from '../features/transactions/types';
+import { InvestmentService } from '../features/accounts/services/InvestmentService';
+import { INVESTMENT_ASSETS, formatQuantity } from '../features/accounts/investmentAssets';
 import { TransactionForm } from '../features/transactions/components/TransactionForm';
 import { MonthSelector } from '../components/MonthSelector';
 import { SegmentedControl, SegmentOption } from '../components/SegmentedControl';
@@ -18,13 +20,19 @@ import { ReportService } from '../core/services/ReportService';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
 
-type Filter = 'ALL' | TransactionType;
+type Filter = 'ALL' | TransactionType | 'INVESTMENT';
 
 const FILTER_OPTIONS: SegmentOption<Filter>[] = [
     { label: 'Tümü', value: 'ALL' },
     { label: 'Gelir', value: 'INCOME' },
     { label: 'Gider', value: 'EXPENSE' },
+    { label: 'Yatırım', value: 'INVESTMENT' },
 ];
+
+/** List rows: income/expense records and gold/silver/currency buys and sells. */
+type ListRow = (Transaction & { rowKind?: undefined }) | (InvestmentRecord & { rowKind: 'INVESTMENT' });
+
+const investmentTotal = (r: InvestmentRecord) => Math.round(r.quantity * r.unit_price * 100) / 100;
 
 const formatTransactionAmount = (item: Transaction) =>
     formatMoney(item.amount, item.currency_code, item.gold_type);
@@ -38,6 +46,7 @@ export default function TransactionsScreen() {
     const [listMonth, setListMonth] = useState<Date>(new Date());
     const [filter, setFilter] = useState<Filter>('ALL');
     const [records, setRecords] = useState<Transaction[]>([]);
+    const [investments, setInvestments] = useState<InvestmentRecord[]>([]);
     const [loading, setLoading] = useState(false);
 
     // Add / edit form
@@ -73,8 +82,14 @@ export default function TransactionsScreen() {
     const loadRecords = async () => {
         try {
             setLoading(true);
-            const data = await TransactionService.getMonthlyTransactions(listMonth.getFullYear(), listMonth.getMonth() + 1);
+            const year = listMonth.getFullYear();
+            const month = listMonth.getMonth() + 1;
+            const [data, inv] = await Promise.all([
+                TransactionService.getMonthlyTransactions(year, month),
+                InvestmentService.getMonthly(year, month),
+            ]);
             setRecords(data);
+            setInvestments(inv);
         } catch (error) {
             console.error('Failed to load transactions', error);
         } finally {
@@ -164,11 +179,47 @@ export default function TransactionsScreen() {
     };
 
     const styles = createStyles(colors);
-    const visible = filter === 'ALL' ? records : records.filter(r => r.type === filter);
+    const investmentRows: ListRow[] = investments.map(r => ({ ...r, rowKind: 'INVESTMENT' as const }));
+    const visible: ListRow[] =
+        filter === 'INVESTMENT'
+            ? investmentRows
+            : filter === 'ALL'
+                ? [...records, ...investmentRows].sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at))
+                : records.filter(r => r.type === filter);
     const sumTRY = (type: TransactionType) =>
         records.filter(r => r.type === type && r.currency_code === 'TRY').reduce((sum, r) => sum + r.amount, 0);
+    // Net money put into gold/silver/currency this month (buys − sells)
+    const investedTRY = investments.reduce((sum, r) => sum + (r.side === 'BUY' ? 1 : -1) * investmentTotal(r), 0);
 
-    const renderItem = ({ item }: { item: Transaction }) => {
+    const renderInvestment = (item: InvestmentRecord) => {
+        const meta = INVESTMENT_ASSETS[item.asset as InvestmentAsset];
+        const buy = item.side === 'BUY';
+        const tint = meta.group === 'Döviz' ? colors.income : colors.gold;
+        return (
+            <Touchable
+                style={styles.recordCard}
+                onPress={() => navigation.navigate('InvestmentDetail', { asset: item.asset })}
+                accessibilityHint="Yatırım detayını açar"
+            >
+                <View style={[styles.recordIcon, { backgroundColor: tint + '26' }]}>
+                    <Ionicons name={meta.icon} size={18} color={tint} />
+                </View>
+                <View style={styles.recordInfo}>
+                    <Text style={[styles.recordAmount, { color: tint }]}>
+                        {buy ? '−' : '+'}{formatMoney(investmentTotal(item), 'TRY')}
+                    </Text>
+                    <Text style={styles.recordMeta} numberOfLines={1}>
+                        {meta.label} {buy ? 'alışı' : 'satışı'} · {formatQuantity(item.quantity, item.asset as InvestmentAsset)}
+                        {item.account_name ? ` · ${item.account_name}` : ''} · {new Date(item.date).toLocaleDateString('tr-TR')}
+                    </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} style={styles.linkIcon} />
+            </Touchable>
+        );
+    };
+
+    const renderItem = ({ item }: { item: ListRow }) => {
+        if (item.rowKind === 'INVESTMENT') return renderInvestment(item);
         const isExpense = item.type === 'EXPENSE';
         const tint = item.category_color ?? (isExpense ? colors.expense : colors.income);
         return (
@@ -231,6 +282,13 @@ export default function TransactionsScreen() {
                     <Text style={styles.totalText}>
                         Gider <Text style={[styles.totalAmount, { color: colors.expense }]}>{formatMoney(sumTRY('EXPENSE'), 'TRY')}</Text>
                     </Text>
+                    {investments.length > 0 && (
+                        <Text style={styles.totalText}>
+                            Yatırım <Text style={[styles.totalAmount, { color: colors.gold }]}>
+                                {investedTRY >= 0 ? '−' : '+'}{formatMoney(Math.abs(investedTRY), 'TRY')}
+                            </Text>
+                        </Text>
+                    )}
                 </View>
                 <SegmentedControl options={FILTER_OPTIONS} value={filter} onChange={setFilter} />
             </View>
@@ -243,7 +301,7 @@ export default function TransactionsScreen() {
                 <FlatList
                     data={visible}
                     renderItem={renderItem}
-                    keyExtractor={item => item.id}
+                    keyExtractor={item => `${item.rowKind ?? 'TX'}-${item.id}`}
                     contentContainerStyle={styles.listContent}
                     ListEmptyComponent={
                         <View style={styles.emptyState}>
@@ -299,6 +357,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     totals: {
         flexDirection: 'row',
         justifyContent: 'space-around',
+        flexWrap: 'wrap',
+        columnGap: 12,
     },
     totalText: { fontSize: 13, color: colors.textSecondary },
     totalAmount: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },

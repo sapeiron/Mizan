@@ -2,6 +2,13 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-12-02 — Yatırım alış/satışları İşlemler, Özet ve raporda (K14)
+
+- **Neden (kullanıcı):** Varlıklar'dan girilen altın/gümüş/döviz alışı Özet'te ve İşlemler'de görünmüyordu; "kıymetli maden alış/satışı" olarak görünmesi istendi.
+- **Karar (K14, varsayılan, kullanıcıya bildirildi):** Yatırım alış/satışı gelir/gider değildir (para varlığa dönüşür, net varlık değişmez); ayrı bir tür olarak gösterilir, "Bu ayın neti" ve Gelir/Gider toplamları değişmez.
+- **Ne:** `InvestmentService.getMonthly` + `InvestmentRecord` tipi. `TransactionsScreen`: "Yatırım" filtresi, "Tümü" listesinde yatırım satırları ("Gram altın alışı · 2 gr · Banka", dokun = yatırım detayı), üstte "Yatırım −X" net. `DashboardScreen`: hero kartta "Altın/gümüş/döviz: alış X · satış Y" satırı (dokun = Varlıklar). Excel: Özet'te "YATIRIMLAR" bölümü (varlık başına alış/satış/net), İşlemler sayfasında "Yatırım alışı/satışı" satırları ("Gelir/gider değil").
+- **Doğrulama:** `tsc` temiz; Node: rapor yatırım bölümü (gram altın 8000/2100/5900, dolar 4200), TL özet satırı değişmedi (gelir 30000, gider 0). Cihaz testi kullanıcıda.
+
 ## 2026-12-02 — Aylık Excel raporu ve Özet'ten hızlı kayıt
 
 - **Neden (kullanıcı):** (1) ay sonu muhasebesi için gelir/gider raporu, neye ne harcandığı, sonraki aya devir; (2) Özet'teki Gelir/Gider kutuları tıklanınca doğrudan yeni kayıt formu.

@@ -12,6 +12,17 @@ export interface Sheet {
     widths: number[];
 }
 
+/** A gold/silver/currency buy or sell, already labelled by the caller. */
+export interface InvestmentLine {
+    date: string; // YYYY-MM-DD
+    asset: string; // "Gram altın"
+    side: 'BUY' | 'SELL';
+    quantity: string; // "2,5 gr"
+    account: string | null;
+    total: number; // TRY
+    createdAt: string;
+}
+
 /** An open item carried into next month (account balance, card debt, open debt). */
 export interface CarryItem {
     label: string;
@@ -81,13 +92,26 @@ const statusLabel = (t: Transaction): string => {
     return '';
 };
 
+/** Per asset: bought, sold and net put in (TRY). */
+const investmentSummary = (lines: InvestmentLine[]): Cell[][] => {
+    const byAsset = new Map<string, { buy: number; sell: number }>();
+    for (const l of lines) {
+        const e = byAsset.get(l.asset) ?? { buy: 0, sell: 0 };
+        if (l.side === 'BUY') e.buy += l.total;
+        else e.sell += l.total;
+        byAsset.set(l.asset, e);
+    }
+    return [...byAsset.entries()].map(([asset, e]) => [asset, money(e.buy), money(e.sell), money(e.buy - e.sell)]);
+};
+
 /** Sheets of the monthly report: summary (with carry-over) and every record. */
 export const buildMonthlyReport = (
     year: number,
     month: number,
     transactions: Transaction[],
     carry: CarryItem[],
-    createdAt: Date
+    createdAt: Date,
+    investments: InvestmentLine[] = []
 ): Sheet[] => {
     const incomes = transactions.filter(t => t.type === 'INCOME');
     const expenses = transactions.filter(t => t.type === 'EXPENSE');
@@ -115,17 +139,20 @@ export const buildMonthlyReport = (
         ['Kategori', 'Birim', 'Tutar', 'Pay'],
         ...(incomes.length === 0 ? [['Gelir yok']] : breakdown(incomes)),
         [],
+        ['YATIRIMLAR — ALTIN, GÜMÜŞ, DÖVİZ (gelir/gider sayılmaz)'],
+        ['Varlık', 'Alış (TL)', 'Satış (TL)', 'Net yatırılan'],
+        ...(investments.length === 0 ? [['Bu ay yatırım işlemi yok']] : investmentSummary(investments)),
+        [],
         ['SONRAKİ AYA DEVREDEN / AÇIK DURUM (rapor alındığı an)'],
         ['Kalem', 'Birim', 'Tutar'],
         ...(carry.length === 0 ? [['Kayıt yok']] : carry.map(c => [c.label, c.unit, money(c.amount)])),
     ];
 
-    const records: Cell[][] = [
-        ['Tarih', 'Tür', 'Kategori', 'Açıklama', 'Hesap', 'Birim', 'Tutar', 'Durum'],
-        ...transactions
-            .slice()
-            .sort((a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at))
-            .map(t => [
+    const recordRows: { date: string; createdAt: string; row: Cell[] }[] = [
+        ...transactions.map(t => ({
+            date: t.date,
+            createdAt: t.created_at,
+            row: [
                 formatDay(t.date),
                 typeLabel(t),
                 t.category_name ?? 'Kategorisiz',
@@ -135,7 +162,28 @@ export const buildMonthlyReport = (
                 // Expenses negative so the column sums to the net
                 money(t.type === 'EXPENSE' ? -t.amount : t.amount),
                 statusLabel(t),
-            ]),
+            ] as Cell[],
+        })),
+        ...investments.map(i => ({
+            date: i.date,
+            createdAt: i.createdAt,
+            row: [
+                formatDay(i.date),
+                i.side === 'BUY' ? 'Yatırım alışı' : 'Yatırım satışı',
+                i.asset,
+                i.quantity,
+                i.account ?? '',
+                'TL',
+                money(i.side === 'BUY' ? -i.total : i.total),
+                'Gelir/gider değil',
+            ] as Cell[],
+        })),
+    ];
+    const records: Cell[][] = [
+        ['Tarih', 'Tür', 'Kategori', 'Açıklama', 'Hesap', 'Birim', 'Tutar', 'Durum'],
+        ...recordRows
+            .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
+            .map(r => r.row),
     ];
 
     return [

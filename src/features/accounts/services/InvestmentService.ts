@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import { getDB } from '../../../core/database/db';
-import { CreateInvestmentDTO, Holding, InvestmentAsset, InvestmentTransaction } from '../../transactions/types';
+import { CreateInvestmentDTO, Holding, InvestmentAsset, InvestmentRecord, InvestmentTransaction } from '../../transactions/types';
 import { roundQuantity } from '../investmentAssets';
 import { computeHoldings } from '../investmentCalc';
 
@@ -16,6 +16,23 @@ const getAllChronological = async (): Promise<InvestmentTransaction[]> => {
 export const InvestmentService = {
     /** Every asset ever traded, with current quantity (0 if all sold). */
     getHoldings: async (): Promise<Holding[]> => computeHoldings(await getAllChronological()),
+
+    /**
+     * Buys and sells of a month (YYYY-MM), newest first, with the TRY
+     * account they moved money through. Shown next to income/expense, but
+     * they are not income/expense: money becomes gold/currency and back.
+     */
+    getMonthly: async (year: number, month: number): Promise<InvestmentRecord[]> => {
+        const db = getDB();
+        return db.getAllAsync<InvestmentRecord>(
+            `SELECT it.*, a.name AS account_name
+             FROM ${TABLE_NAME} it
+             LEFT JOIN accounts a ON a.id = it.account_id
+             WHERE it.date LIKE ? AND it.deleted_at IS NULL
+             ORDER BY it.date DESC, it.created_at DESC`,
+            [`${year}-${month.toString().padStart(2, '0')}%`]
+        );
+    },
 
     /** Transactions of one asset, newest first. */
     getTransactions: async (asset: InvestmentAsset): Promise<InvestmentTransaction[]> => {

@@ -237,6 +237,11 @@ export interface InvestmentTransaction {
     deleted_at: string | null;
 }
 
+/** A buy/sell with its account name joined (monthly lists, reports). */
+export interface InvestmentRecord extends InvestmentTransaction {
+    account_name: string | null;
+}
+
 export interface CreateInvestmentDTO {
     asset: InvestmentAsset;
     side: InvestmentSide;

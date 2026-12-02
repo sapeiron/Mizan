@@ -6,7 +6,10 @@ import { AccountService } from '../../features/accounts/services/AccountService'
 import { DebtsService } from '../../features/transactions/services/DebtsService';
 import { InstallmentService } from '../../features/transactions/services/InstallmentService';
 import { TransactionService } from '../../features/transactions/services/TransactionService';
-import { buildMonthlyReport, CarryItem, Sheet, unitLabel } from '../utils/report';
+import { InvestmentService } from '../../features/accounts/services/InvestmentService';
+import { INVESTMENT_ASSETS, formatQuantity } from '../../features/accounts/investmentAssets';
+import { InvestmentAsset } from '../../features/transactions/types';
+import { buildMonthlyReport, CarryItem, InvestmentLine, Sheet, unitLabel } from '../utils/report';
 import { roundAmount, toLocalDateString } from '../utils/format';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -55,12 +58,22 @@ export const ReportService = {
      */
     exportMonth: async (year: number, month: number): Promise<void> => {
         const monthEnd = toLocalDateString(new Date(year, month, 0));
-        const [transactions, carry] = await Promise.all([
+        const [transactions, carry, investmentRecords] = await Promise.all([
             TransactionService.getMonthlyTransactions(year, month),
             loadCarryOver(monthEnd),
+            InvestmentService.getMonthly(year, month),
         ]);
+        const investments: InvestmentLine[] = investmentRecords.map(r => ({
+            date: r.date,
+            asset: INVESTMENT_ASSETS[r.asset as InvestmentAsset].label,
+            side: r.side,
+            quantity: formatQuantity(r.quantity, r.asset as InvestmentAsset),
+            account: r.account_name,
+            total: r.quantity * r.unit_price,
+            createdAt: r.created_at,
+        }));
 
-        const workbook = toWorkbook(buildMonthlyReport(year, month, transactions, carry, new Date()));
+        const workbook = toWorkbook(buildMonthlyReport(year, month, transactions, carry, new Date(), investments));
         const base64 = XLSX.write(workbook, { type: 'base64', bookType: 'xlsx' });
 
         const fileUri = `${FileSystem.cacheDirectory}mizan-rapor-${year}-${String(month).padStart(2, '0')}.xlsx`;

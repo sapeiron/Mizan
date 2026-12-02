@@ -117,6 +117,10 @@ export const DashboardScreen = () => {
 
     const styles = createStyles(colors);
 
+    // requestId makes a second tap on the same tile open the form again
+    const openNewRecord = (newType: 'INCOME' | 'EXPENSE') =>
+        navigation.navigate('Transactions', { newType, requestId: Date.now() });
+
     const incomeTRY = sumTRY(incomes);
     const expenseTRY = sumTRY(expenses);
     const net = incomeTRY - expenseTRY;
@@ -170,7 +174,11 @@ export const DashboardScreen = () => {
                         {!hasMonthData && <Text style={styles.heroHint}>Bu ay henüz kayıt yok.</Text>}
 
                         <View style={styles.flowRow}>
-                            <View style={styles.flowItem}>
+                            <Touchable
+                                style={styles.flowItem}
+                                onPress={() => openNewRecord('INCOME')}
+                                accessibilityLabel="Yeni gelir ekle"
+                            >
                                 <View style={[styles.flowIcon, { backgroundColor: colors.income + '26' }]}>
                                     <Ionicons name="arrow-down" size={16} color={colors.income} />
                                 </View>
@@ -178,8 +186,13 @@ export const DashboardScreen = () => {
                                     <Text style={styles.flowLabel}>Gelir</Text>
                                     <Text style={styles.flowAmount} numberOfLines={1}>{formatMoney(incomeTRY, 'TRY')}</Text>
                                 </View>
-                            </View>
-                            <View style={styles.flowItem}>
+                                <Ionicons name="add-circle" size={22} color={colors.heroFill} />
+                            </Touchable>
+                            <Touchable
+                                style={styles.flowItem}
+                                onPress={() => openNewRecord('EXPENSE')}
+                                accessibilityLabel="Yeni gider ekle"
+                            >
                                 <View style={[styles.flowIcon, { backgroundColor: colors.expense + '26' }]}>
                                     <Ionicons name="arrow-up" size={16} color={colors.expense} />
                                 </View>
@@ -187,7 +200,8 @@ export const DashboardScreen = () => {
                                     <Text style={styles.flowLabel}>Gider</Text>
                                     <Text style={styles.flowAmount} numberOfLines={1}>{formatMoney(expenseTRY, 'TRY')}</Text>
                                 </View>
-                            </View>
+                                <Ionicons name="add-circle" size={22} color={colors.heroFill} />
+                            </Touchable>
                         </View>
 
                         {spentRatio !== null && (

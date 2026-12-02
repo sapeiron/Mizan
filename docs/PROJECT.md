@@ -61,6 +61,7 @@ src/
   components/
     Touchable.tsx             Pressable + basılıyken opaklık; TouchableOpacity yerine her yerde (TD-04)
     Calculator.tsx            CalculatorHost + Calculator.open({ initial, onUse }) — alttan açılan hesap makinesi; mantık core/utils/calc.ts (saf, eval yok)
+    (core/services/ReportService.ts + core/utils/report.ts: aylık Excel raporu — bkz. CHANGELOG 2026-12-02)
     HeaderActions.tsx         Tüm sekme başlıklarının sağı: hesap makinesi + aktif profil avatarı
     ProfileSwitcher.tsx       ProfileSwitcherHost + ProfileSwitcher.open(), ProfileAvatar — profil geçiş/ekle/yeniden adlandır/sil
     SegmentedControl.tsx      Çip tabanlı tekli seçim (Picker yerine)

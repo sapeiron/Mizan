@@ -1,7 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
 import { Touchable } from '../components/Touchable';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { TransactionService } from '../features/transactions/services/TransactionService';
 import { IncomeService } from '../features/transactions/services/IncomeService';
@@ -14,6 +14,7 @@ import { MonthSelector } from '../components/MonthSelector';
 import { SegmentedControl, SegmentOption } from '../components/SegmentedControl';
 import { AppAlert } from '../components/AppDialog';
 import { formatMoney } from '../core/utils/format';
+import { ReportService } from '../core/services/ReportService';
 import { useTheme } from '../core/theme/ThemeContext';
 import { ThemeColors } from '../core/theme/colors';
 
@@ -43,6 +44,31 @@ export default function TransactionsScreen() {
     const [formVisible, setFormVisible] = useState(false);
     const [formType, setFormType] = useState<TransactionType>('EXPENSE');
     const [editing, setEditing] = useState<Transaction | null>(null);
+    const [exporting, setExporting] = useState(false);
+
+    // Opened from the dashboard's Gelir/Gider tiles: straight into a new record
+    const navigation = useNavigation<any>();
+    const route = useRoute<any>();
+    const newType: TransactionType | undefined = route.params?.newType;
+    useEffect(() => {
+        if (!newType) return;
+        setEditing(null);
+        setFormType(newType);
+        setFormVisible(true);
+        // Consumed: going back to the tab must not reopen the form
+        navigation.setParams({ newType: undefined });
+    }, [newType, route.params?.requestId]);
+
+    const handleExport = async () => {
+        try {
+            setExporting(true);
+            await ReportService.exportMonth(listMonth.getFullYear(), listMonth.getMonth() + 1);
+        } catch (error: any) {
+            AppAlert.alert('Rapor oluşturulamadı', error?.message || 'Excel dosyası hazırlanırken bir hata oluştu.', undefined, 'error');
+        } finally {
+            setExporting(false);
+        }
+    };
 
     const loadRecords = async () => {
         try {
@@ -181,7 +207,23 @@ export default function TransactionsScreen() {
     return (
         <View style={styles.container}>
             <View style={styles.header}>
-                <MonthSelector value={listMonth} onChange={setListMonth} />
+                <View style={styles.monthRow}>
+                    <View style={styles.monthSelector}>
+                        <MonthSelector value={listMonth} onChange={setListMonth} />
+                    </View>
+                    <Touchable
+                        style={styles.exportButton}
+                        onPress={handleExport}
+                        disabled={exporting}
+                        accessibilityLabel="Bu ayın raporunu Excel olarak aktar"
+                    >
+                        {exporting ? (
+                            <ActivityIndicator size="small" color={colors.primary} />
+                        ) : (
+                            <Ionicons name="download-outline" size={22} color={colors.primary} />
+                        )}
+                    </Touchable>
+                </View>
                 <View style={styles.totals}>
                     <Text style={styles.totalText}>
                         Gelir <Text style={[styles.totalAmount, { color: colors.income }]}>{formatMoney(sumTRY('INCOME'), 'TRY')}</Text>
@@ -235,6 +277,16 @@ export default function TransactionsScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    monthRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    monthSelector: { flex: 1 },
+    exportButton: {
+        width: 48,
+        height: 48,
+        borderRadius: 12,
+        backgroundColor: colors.surfaceMuted,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     header: {
         backgroundColor: colors.surface,
         paddingTop: 4,

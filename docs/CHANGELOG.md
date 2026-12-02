@@ -2,6 +2,13 @@
 
 En yeni kayıt en üstte. Her kayıt: ne yapıldı, neden, dosyalar, doğrulama.
 
+## 2026-12-02 — Aylık Excel raporu ve Özet'ten hızlı kayıt
+
+- **Neden (kullanıcı):** (1) ay sonu muhasebesi için gelir/gider raporu, neye ne harcandığı, sonraki aya devir; (2) Özet'teki Gelir/Gider kutuları tıklanınca doğrudan yeni kayıt formu.
+- **Rapor:** `xlsx` 0.18.5 (saf JS, native değil -> OTA ile gider; yalnız yazma kullanılır). `core/utils/report.ts` (saf `buildMonthlyReport`: **Özet** sayfası = birim başına gelir/gider/net, giderler ve gelirler kategoriye göre tutar+pay, "Sonraki aya devreden / açık durum"; **İşlemler** sayfası = tarih, tür, kategori, açıklama, hesap, birim, tutar (gider eksi, sütun toplamı net), durum: Taksit i/N, Kart ödemesi, Borç ödemesi). `core/services/ReportService.ts` (`exportMonth`: verileri toplar, `.xlsx` base64 yazar, paylaşım penceresi). Devir: hesap bakiyeleri, kart (toplam kalan / ay sonuna kadar ödenecek / sonraki aylara kalan, `getCardDues(ay sonu)`), açık borç/alacak. İşlemler ekranında ay seçicinin yanında indirme düğmesi (seçili ay).
+- **Hızlı kayıt:** Özet'te Gelir ve Gider kutuları `Touchable` (+ simgesi); `navigate('Transactions', { newType, requestId })`; `TransactionsScreen` parametreyi tüketip formu açar (`setParams` ile sıfırlar, geri dönüşte tekrar açılmaz).
+- **Doğrulama:** `tsc` temiz; Node: rapor içeriği (net 21.000 TL, kategori payları %66,7/%33,3, altın ayrı birim, işlemler sütunu toplamı = net); `xlsx` yaz -> oku turu. Cihaz testi kullanıcıda.
+
 ## 2026-11-24 — Kartlı giderlerin Kart sekmesine taşınması
 
 - **Neden (kullanıcı):** Kredi kartı seçili her gider Borçlar > Kart ile bütünleşsin, kart faturası vadesinde oradan ödensin; sıradan gider olarak girilmiş kart işlemleri tek çekim olarak Kart'a aktarılabilsin.
